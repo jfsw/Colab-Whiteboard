@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Trash, Save } from "lucide-react";
 import '../styles/Whiteboard.css';
 
 const Whiteboard = () => {
@@ -56,32 +57,55 @@ const Whiteboard = () => {
     console.log('Saving board...');
   };
 
-  return (
+
+  return (  
     <div className="whiteboard-container">
-      <div className="whiteboard-toolbar">
-        <button onClick={clearCanvas} className="toolbar-btn">Clear</button>
-        <button onClick={saveBoard} className="toolbar-btn">Save</button>
-        <div className="toolbar-controls">
-          <label htmlFor="strokeColor">Color: </label>
-          <input
-            type="color"
-            id="strokeColor"
-            onChange={(e) => context && (context.strokeColor = e.target.value)}
-            defaultValue="#000000"
-          />
-        </div>
-      </div>
-      
-      <canvas
+      <div className="whiteboard-inner-container">
+         <canvas
         ref={canvasRef}
         className="whiteboard-canvas"
         onMouseDown={startDrawing}
         onMouseMove={draw}
         onMouseUp={stopDrawing}
         onMouseLeave={stopDrawing}
-      />
+      /> </div>
+      <div className="whiteboard-toolbar">
+        <button onClick={clearCanvas} className="toolbar-btn" title="Clear Canvas">
+          <Trash size={24} />
+        </button>
+        <button onClick={saveBoard} className="toolbar-btn" title="Save Board">
+          <Save size={24} />
+        </button>
+      </div>
     </div>
   );
+
+  // return (
+  //   <div className="whiteboard-container">
+  //     <div className="whiteboard-toolbar">
+  //       <button onClick={clearCanvas} className="toolbar-btn">Clear</button>
+  //       <button onClick={saveBoard} className="toolbar-btn">Save</button>
+  //       <div className="toolbar-controls">
+  //         <label htmlFor="strokeColor">Color: </label>
+  //         <input
+  //           type="color"
+  //           id="strokeColor"
+  //           onChange={(e) => context && (context.strokeColor = e.target.value)}
+  //           defaultValue="#000000"
+  //         />
+  //       </div>
+  //     </div>
+      
+  //     <canvas
+  //       ref={canvasRef}
+  //       className="whiteboard-canvas"
+  //       onMouseDown={startDrawing}
+  //       onMouseMove={draw}
+  //       onMouseUp={stopDrawing}
+  //       onMouseLeave={stopDrawing}
+  //     />
+  //   </div>
+  // );
 };
 
 export default Whiteboard;

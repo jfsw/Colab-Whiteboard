@@ -2,10 +2,13 @@
   min-height: calc(100vh - 10vh);
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .hero-section {
-  min-height: 60vh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: center;

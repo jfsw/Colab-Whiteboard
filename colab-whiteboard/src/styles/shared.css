@@ -14,5 +14,7 @@ li {
     list-style: none;
 }
 
-
+:root {
+  --navbar-height: 70px;
+}
 

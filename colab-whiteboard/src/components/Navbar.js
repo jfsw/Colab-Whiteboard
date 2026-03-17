@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import '../styles/shared.css';
 import '../styles/Navbar.css';
 
@@ -7,21 +7,29 @@ const Navbar = () => {
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        <Link to="/" className="logo">Logo</Link>
+        <NavLink to="/" className="logo">Logo</NavLink>
       </div>
-      
+
       <ul className="navbar-menu">
         <li>
-          <Link to="/boards">Boards</Link>
+          <NavLink to="/board" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+            Whiteboard
+          </NavLink>
         </li>
         <li>
-          <Link to="/board">Whiteboard</Link>
+          <NavLink to="/boards" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+            Boards
+          </NavLink>
         </li>
         <li>
-          <Link to="/login">Login</Link>
+          <NavLink to="/login" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+            Login
+          </NavLink>
         </li>
         <li>
-          <Link to="/register">Register</Link>
+          <NavLink to="/register" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+            Register
+          </NavLink>
         </li>
       </ul>
     </nav>
