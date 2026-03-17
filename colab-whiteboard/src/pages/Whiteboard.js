@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Trash, Save } from "lucide-react";
+import { Trash, Save, StepBack } from "lucide-react";
 import '../styles/Whiteboard.css';
 
 const Whiteboard = () => {
@@ -75,6 +75,18 @@ const Whiteboard = () => {
         </button>
         <button onClick={saveBoard} className="toolbar-btn" title="Save Board">
           <Save size={24} />
+        </button>
+        <button className="toolbar-btn" title="Save Board">
+          <Save size={24} />
+        </button>
+        <button className="toolbar-btn" title="Save Board">
+          <Save size={24} />
+        </button>
+        <button className="toolbar-btn" title="Save Board">
+          <Save size={24} />
+        </button>
+        <button className="toolbar-btn" title="Save Board">
+          <StepBack size={24} />
         </button>
       </div>
     </div>
