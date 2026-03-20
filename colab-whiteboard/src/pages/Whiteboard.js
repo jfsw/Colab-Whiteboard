@@ -1,5 +1,13 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Trash, Save, StepBack } from "lucide-react";
+import {
+  MousePointer2,
+  Highlighter,
+  PencilLine,
+  Square,
+  MoveRight,
+  ALargeSmall,
+  StickyNote,
+} from "lucide-react";
 import "../styles/Whiteboard.css";
 
 const Whiteboard = () => {
@@ -33,28 +41,59 @@ const Whiteboard = () => {
     const strokeWidth = 5;
     const offset = strokeWidth / 2;
 
+    // v1
     const path = `
-  M ${offset + borderRadius} ${offset}
-  L ${rect.width - offset - borderRadius} ${offset}
-  A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset} ${offset + borderRadius}
+      M ${offset + borderRadius} ${offset}
+      L ${rect.width - offset - borderRadius} ${offset}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset} ${offset + borderRadius}
+      
+      L ${rect.width - offset} ${rect.height - offset - borderRadius}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset - borderRadius} ${rect.height - offset}
+      
+      L ${rect.width * 0.3 + borderRadius} ${rect.height - offset}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.3} ${rect.height - offset - borderRadius}
+      
+      L ${rect.width * 0.3} ${rect.height * 0.95 + borderRadius}
+      A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.3 - borderRadius} ${rect.height * 0.95}
+      
+      L ${offset + borderRadius} ${rect.height * 0.95}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${rect.height * 0.95 - borderRadius}
+      
+      L ${offset} ${offset + borderRadius}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${offset + borderRadius} ${offset}
+      
+      Z
+    `;
 
-  L ${rect.width - offset} ${rect.height - offset - borderRadius}
-  A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset - borderRadius} ${rect.height - offset}
+    // v2
+    // const path = `
+    //   M ${offset + borderRadius} ${offset}
+    //   L ${rect.width - offset - borderRadius} ${offset}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset} ${offset + borderRadius}
 
-  L ${rect.width * 0.3 + borderRadius} ${rect.height - offset}
-  A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.3} ${rect.height - offset - borderRadius}
+    //   L ${rect.width - offset} ${rect.height * 0.95 - borderRadius}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset - borderRadius} ${rect.height * 0.95}
 
-  L ${rect.width * 0.3} ${rect.height * 0.95 + borderRadius}
-  A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.3 - borderRadius} ${rect.height * 0.95}
+    //   L ${rect.width * 0.8 + borderRadius} ${rect.height * 0.95}
+    //   A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.8} ${rect.height * 0.95 + borderRadius}
 
-  L ${offset + borderRadius} ${rect.height * 0.95}
-  A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${rect.height * 0.95 - borderRadius}
+    //   L ${rect.width * 0.8} ${rect.height - offset - borderRadius}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.8 - borderRadius} ${rect.height - offset}
 
-  L ${offset} ${offset + borderRadius}
-  A ${borderRadius} ${borderRadius} 0 0 1 ${offset + borderRadius} ${offset}
+    //   L ${rect.width * 0.3 + borderRadius} ${rect.height - offset}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.3} ${rect.height - offset - borderRadius}
 
-  Z
-`;
+    //   L ${rect.width * 0.3} ${rect.height * 0.95 + borderRadius}
+    //   A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.3 - borderRadius} ${rect.height * 0.95}
+
+    //   L ${offset + borderRadius} ${rect.height * 0.95}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${rect.height * 0.95 - borderRadius}
+
+    //   L ${offset} ${offset + borderRadius}
+    //   A ${borderRadius} ${borderRadius} 0 0 1 ${offset + borderRadius} ${offset}
+
+    //   Z
+    // `;
 
     // Apply clipping
     const clipPath = new Path2D(path);
@@ -104,27 +143,12 @@ const Whiteboard = () => {
     setIsDrawing(false);
   };
 
-  const clearCanvas = () => {
-    if (!context) return;
-
-    const canvas = canvasRef.current;
-    context.clearRect(0, 0, canvas.width, canvas.height);
-
-    // 🔥 Reapply clipping after clearing
-    const clipPath = new Path2D(pathString);
-    context.clip(clipPath);
-  };
-
-  const saveBoard = () => {
-    console.log("Saving board...");
-  };
-
   return (
     <div className="whiteboard-container">
       <div ref={containerRef} className="whiteboard-inner-container">
         {/* SVG BORDER */}
         <svg className="whiteboard-border">
-          <path d={pathString} stroke="black" strokeWidth="5" fill="none" />
+          <path d={pathString} stroke="black" strokeWidth="5" fill="white" />
         </svg>
 
         {/* CANVAS */}
@@ -140,14 +164,33 @@ const Whiteboard = () => {
 
       {/* TOOLBAR */}
       <div className="whiteboard-toolbar">
-        <button onClick={clearCanvas} className="toolbar-btn">
-          <Trash size={24} />
-        </button>
-        <button onClick={saveBoard} className="toolbar-btn">
-          <Save size={24} />
+        <button className="toolbar-btn">
+          <MousePointer2 size={24} />
+          {/* select */}
         </button>
         <button className="toolbar-btn">
-          <StepBack size={24} />
+          <Highlighter size={24} />
+          {/* highlight */}
+        </button>
+        <button className="toolbar-btn">
+          <PencilLine size={24} />
+          {/* brush */}
+        </button>
+        <button className="toolbar-btn">
+          <Square size={24} />
+          {/* shapes */}
+        </button>
+        <button className="toolbar-btn">
+          <MoveRight size={24} />
+          {/* lines */}
+        </button>
+        <button className="toolbar-btn">
+          <ALargeSmall size={24} />
+          {/* text */}
+        </button>
+        <button className="toolbar-btn">
+          <StickyNote size={24} />
+          {/* sticky note */}
         </button>
       </div>
     </div>

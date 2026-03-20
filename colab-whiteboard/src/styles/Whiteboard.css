@@ -1,3 +1,9 @@
+.whiteboard-container {
+  --toolbar-width: 29%;
+  --toolbar-height: 40px;
+  background-color: black;
+}
+
 .whiteboard-inner-container {
   position: relative;
   width: 100%;
@@ -20,6 +26,27 @@
 }
 
 .whiteboard-toolbar {
+  width: var(--toolbar-width);
+  height: var(--toolbar-height);
   position: absolute;
-  bottom: 0;
+  bottom: 5px;
+  left: 5px;
+  background-color: white;
+  border-radius: 10px;
+  display: flex;
+
+  align-items: center;
+}
+
+.toolbar-btn {
+  background: none;
+  height: 100%;
+  border: none;
+  border-left: 1px solid black;
+  border-right: 1px solid black;
+  cursor: pointer;
+  padding: 5px;
+  &:hover {
+    background-color: #f0f0f0;
+  }
 }
