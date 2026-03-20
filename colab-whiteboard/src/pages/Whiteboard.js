@@ -13,6 +13,7 @@ import "../styles/Whiteboard.css";
 const Whiteboard = () => {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
+  const toolbarRef = useRef(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [context, setContext] = useState(null);
@@ -22,9 +23,19 @@ const Whiteboard = () => {
   const setupCanvas = () => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
+    const toolbar = toolbarRef.current;
     if (!canvas || !container) return;
 
     const rect = container.getBoundingClientRect();
+
+    // Get toolbar dimensions if it exists
+    let toolbarWidth = 0;
+    let toolbarHeight = 0;
+    if (toolbar) {
+      const toolbarRect = toolbar.getBoundingClientRect();
+      toolbarWidth = toolbarRect.width;
+      toolbarHeight = toolbarRect.height;
+    }
 
     canvas.width = rect.width;
     canvas.height = rect.height;
@@ -37,11 +48,16 @@ const Whiteboard = () => {
     ctx.lineJoin = "round";
 
     const borderRadius = 20;
-
     const strokeWidth = 5;
     const offset = strokeWidth / 2;
+    const toolbarGap = 5; // gap between toolbar and SVG border
+    const toolbarMargin = 5 + toolbarGap; // margin around toolbar
 
-    // v1
+    // Calculate toolbar exclusion area (bottom-left corner)
+    const toolbarBottom = rect.height - toolbarHeight - toolbarMargin;
+    const toolbarRight = toolbarWidth + toolbarMargin + offset;
+
+    // Generate path that adapts to toolbar dimensions
     const path = `
       M ${offset + borderRadius} ${offset}
       L ${rect.width - offset - borderRadius} ${offset}
@@ -50,50 +66,20 @@ const Whiteboard = () => {
       L ${rect.width - offset} ${rect.height - offset - borderRadius}
       A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset - borderRadius} ${rect.height - offset}
       
-      L ${rect.width * 0.3 + borderRadius} ${rect.height - offset}
-      A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.3} ${rect.height - offset - borderRadius}
+      L ${toolbarRight + borderRadius} ${rect.height - offset}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${toolbarRight} ${rect.height - offset - borderRadius}
       
-      L ${rect.width * 0.3} ${rect.height * 0.95 + borderRadius}
-      A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.3 - borderRadius} ${rect.height * 0.95}
+      L ${toolbarRight} ${toolbarBottom + borderRadius}
+      A ${borderRadius} ${borderRadius} 0 0 0 ${toolbarRight - borderRadius} ${toolbarBottom}
       
-      L ${offset + borderRadius} ${rect.height * 0.95}
-      A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${rect.height * 0.95 - borderRadius}
+      L ${offset + borderRadius} ${toolbarBottom}
+      A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${toolbarBottom - borderRadius}
       
       L ${offset} ${offset + borderRadius}
       A ${borderRadius} ${borderRadius} 0 0 1 ${offset + borderRadius} ${offset}
       
       Z
     `;
-
-    // v2
-    // const path = `
-    //   M ${offset + borderRadius} ${offset}
-    //   L ${rect.width - offset - borderRadius} ${offset}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset} ${offset + borderRadius}
-
-    //   L ${rect.width - offset} ${rect.height * 0.95 - borderRadius}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width - offset - borderRadius} ${rect.height * 0.95}
-
-    //   L ${rect.width * 0.8 + borderRadius} ${rect.height * 0.95}
-    //   A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.8} ${rect.height * 0.95 + borderRadius}
-
-    //   L ${rect.width * 0.8} ${rect.height - offset - borderRadius}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.8 - borderRadius} ${rect.height - offset}
-
-    //   L ${rect.width * 0.3 + borderRadius} ${rect.height - offset}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${rect.width * 0.3} ${rect.height - offset - borderRadius}
-
-    //   L ${rect.width * 0.3} ${rect.height * 0.95 + borderRadius}
-    //   A ${borderRadius} ${borderRadius} 0 0 0 ${rect.width * 0.3 - borderRadius} ${rect.height * 0.95}
-
-    //   L ${offset + borderRadius} ${rect.height * 0.95}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${offset} ${rect.height * 0.95 - borderRadius}
-
-    //   L ${offset} ${offset + borderRadius}
-    //   A ${borderRadius} ${borderRadius} 0 0 1 ${offset + borderRadius} ${offset}
-
-    //   Z
-    // `;
 
     // Apply clipping
     const clipPath = new Path2D(path);
@@ -108,6 +94,20 @@ const Whiteboard = () => {
     setupCanvas();
 
     window.addEventListener("resize", setupCanvas);
+
+    // Watch for toolbar dimension changes
+    const toolbar = toolbarRef.current;
+    if (toolbar) {
+      const observer = new ResizeObserver(() => {
+        setupCanvas();
+      });
+      observer.observe(toolbar);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("resize", setupCanvas);
+      };
+    }
+
     return () => window.removeEventListener("resize", setupCanvas);
   }, []);
 
@@ -163,7 +163,7 @@ const Whiteboard = () => {
       </div>
 
       {/* TOOLBAR */}
-      <div className="whiteboard-toolbar">
+      <div ref={toolbarRef} className="whiteboard-toolbar">
         <button className="toolbar-btn">
           <MousePointer2 size={24} />
           {/* select */}
