@@ -1,49 +1,25 @@
-.whiteboard-container {
+.whiteboard-inner-container {
+  position: relative;
+  width: 100%;
   height: calc(100vh - var(--navbar-height));
-  background-color: black;
 }
 
-.whiteboard-inner-container {
+.whiteboard-border {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
   height: 100%;
-  border: 2px solid black;
-  border-radius: 20px;
-  background-color: white;
+  pointer-events: none;
+}
+
+.whiteboard-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 .whiteboard-toolbar {
-  height: 50px;
-  gap: 10px;
-  padding: 0px 10px;
-  background-color: black;
   position: absolute;
   bottom: 0;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  border-radius: 20px;
-}
-
-.toolbar-btn {
-  height: 50px;
-  width: 40px;
-  background-color: #fff;
-  border: 2px solid #333;
-  border-radius: 25%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-size: 18px;
-}
-
-.toolbar-btn:hover {
-  background-color: #f0f0f0;
-  border-color: #666;
-  transform: scale(1.1);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-}
-
-.toolbar-btn:active {
-  transform: scale(0.95);
 }
