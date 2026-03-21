@@ -55,6 +55,31 @@
   align-items: center;
   border-radius: 10px 10px 0 0;
   border-bottom: 1px solid #e0e0e0;
+  gap: 6px;
+  padding: 4px;
+}
+
+.popup-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 50%;
+  min-width: 150px;
+}
+
+.popup-color input[type="color"] {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #b4b4b4;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.popup-slider {
+  flex: 1;
+  display: flex;
+  align-items: center;
 }
 
 .toolbar-btn,

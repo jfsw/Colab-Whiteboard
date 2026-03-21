@@ -22,6 +22,15 @@ const Whiteboard = () => {
   const [isDrawing, setIsDrawing] = useState(false);
   const [context, setContext] = useState(null);
   const [pathString, setPathString] = useState("");
+  const [brushColor, setBrushColor] = useState("#000000");
+  const [brushSize, setBrushSize] = useState(2);
+
+  // Keep context style updated as users choose color/size
+  useEffect(() => {
+    if (!context) return;
+    context.strokeStyle = brushColor;
+    context.lineWidth = brushSize;
+  }, [context, brushColor, brushSize]);
 
   // 🔥 Setup canvas + clipping
   const setupCanvas = () => {
@@ -128,6 +137,9 @@ const Whiteboard = () => {
     if (!context) return;
     const { x, y } = getMousePos(e);
 
+    context.strokeStyle = brushColor;
+    context.lineWidth = brushSize;
+
     context.beginPath();
     context.moveTo(x, y);
     setIsDrawing(true);
@@ -211,15 +223,30 @@ const Whiteboard = () => {
           </button>
         </div>
         <div className="popup-buttons">
-          <button className="popup-btn ">
-            <Undo size={24} />
-            {/* undo */}
-          </button>
-          <button className="popup-btn">
-            <Redo size={24} />
-            {/* redo */}
-          </button>
-          <Slider size="small" />
+          <button className="popup-btn " title="Undo"></button>
+          <button className="popup-btn" title="Redo"></button>
+          <div className="popup-controls">
+            <label className="popup-color">
+              <input
+                type="color"
+                value={brushColor}
+                onChange={(e) => setBrushColor(e.target.value)}
+                aria-label="Brush color"
+              />
+            </label>
+            <div className="popup-slider">
+              <Slider
+                size="small"
+                min={1}
+                max={20}
+                step={1}
+                value={brushSize}
+                onChange={(e, value) => setBrushSize(value)}
+                valueLabelDisplay="auto"
+                aria-label="Brush size"
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>
