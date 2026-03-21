@@ -27,7 +27,6 @@
 
 .whiteboard-toolbar {
   width: var(--toolbar-width);
-  height: var(--toolbar-height);
   position: absolute;
   bottom: 5px;
   left: 5px;
@@ -36,27 +35,48 @@
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
+  overflow: hidden;
+  min-height: 50px;
+  transition:
+    min-height 0.25s ease,
+    padding 0.25s ease;
+}
+
+.whiteboard-toolbar.open {
+  min-height: 100px;
 }
 
 .primary-buttons {
   width: 100%;
-  height: 50%;
-  background-color: #f8f8f8;
-  border-radius: 0 0 10px 10px;
+  height: 50px;
+  background-color: black;
   display: flex;
-  align-items: center;
 }
 
 .popup-buttons {
   width: 100%;
-  height: 50%;
+  position: relative;
   background-color: #ffffff;
-  display: flex;
   align-items: center;
   border-radius: 10px 10px 0 0;
   border-bottom: 1px solid #e0e0e0;
   gap: 6px;
   padding: 4px;
+  opacity: 0;
+  max-height: 0;
+  overflow: hidden;
+  transform: translateY(-20px);
+  pointer-events: none;
+  transition: all 0.25s ease;
+  display: none;
+}
+
+.popup-buttons.open {
+  display: inline-block;
+  opacity: 1;
+  max-height: 50px;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 .popup-controls {
@@ -118,6 +138,16 @@
   &:hover svg {
     transform: scale(1.1);
   }
+}
+
+.toolbar-btn.active {
+  background-color: #222;
+  color: #fff;
+}
+
+.toolbar-btn.active svg,
+.popup-btn.active svg {
+  color: #fff;
 }
 
 .toolbar-btn:first-child {

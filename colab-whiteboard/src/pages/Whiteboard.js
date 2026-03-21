@@ -24,6 +24,13 @@ const Whiteboard = () => {
   const [pathString, setPathString] = useState("");
   const [brushColor, setBrushColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(2);
+  const [activeTool, setActiveTool] = useState("select");
+
+  const showPopup = activeTool === "brush" || activeTool === "highlighter";
+
+  const handleToolClick = (tool) => {
+    setActiveTool(tool);
+  };
 
   // Keep context style updated as users choose color/size
   useEffect(() => {
@@ -135,8 +142,11 @@ const Whiteboard = () => {
 
   const startDrawing = (e) => {
     if (!context) return;
-    const { x, y } = getMousePos(e);
+    if (activeTool === "select") {
+      return;
+    }
 
+    const { x, y } = getMousePos(e);
     context.strokeStyle = brushColor;
     context.lineWidth = brushSize;
 
@@ -179,50 +189,75 @@ const Whiteboard = () => {
       </div>
 
       {/* TOOLBAR */}
-      <div ref={toolbarRef} className="whiteboard-toolbar">
+      <div
+        ref={toolbarRef}
+        className={`whiteboard-toolbar ${showPopup ? "open" : ""}`}
+      >
         <div className="primary-buttons">
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("select")}
+            className={`toolbar-btn ${activeTool === "select" ? "active" : ""}`}
+            title="Select"
+          >
             <MousePointer2 size={24} />
-            {/* select */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("highlighter")}
+            className={`toolbar-btn ${activeTool === "highlighter" ? "active" : ""}`}
+            title="Highlighter"
+          >
             <Highlighter size={24} />
-            {/* highlight */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("brush")}
+            className={`toolbar-btn ${activeTool === "brush" ? "active" : ""}`}
+            title="Brush"
+          >
             <PencilLine size={24} />
-            {/* brush */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("shape")}
+            className={`toolbar-btn ${activeTool === "shape" ? "active" : ""}`}
+            title="Shapes"
+          >
             <Square size={24} />
-            {/* shapes */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("line")}
+            className={`toolbar-btn ${activeTool === "line" ? "active" : ""}`}
+            title="Line"
+          >
             <MoveRight size={24} />
-            {/* lines */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("text")}
+            className={`toolbar-btn ${activeTool === "text" ? "active" : ""}`}
+            title="Text"
+          >
             <ALargeSmall size={24} />
-            {/* text */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("sticky")}
+            className={`toolbar-btn ${activeTool === "sticky" ? "active" : ""}`}
+            title="Sticky note"
+          >
             <StickyNote size={24} />
-            {/* sticky note */}
           </button>
-          <button className="toolbar-btn">
+          <button
+            onClick={() => handleToolClick("file")}
+            className={`toolbar-btn ${activeTool === "file" ? "active" : ""}`}
+            title="File"
+          >
             <FilePlusCorner size={24} />
-            {/* file */}
           </button>
-          <button className="toolbar-btn">
+          <button className="toolbar-btn" title="Undo">
             <Undo size={24} />
-            {/* undo */}
           </button>
-          <button className="toolbar-btn">
+          <button className="toolbar-btn" title="Redo">
             <Redo size={24} />
-            {/* redo */}
           </button>
         </div>
-        <div className="popup-buttons">
+        <div className={`popup-buttons ${showPopup ? "open" : ""}`}>
           <button className="popup-btn " title="Undo"></button>
           <button className="popup-btn" title="Redo"></button>
           <div className="popup-controls">
