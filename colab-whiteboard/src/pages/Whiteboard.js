@@ -211,13 +211,13 @@ const Whiteboard = () => {
           </button>
         </div>
         <div className="popup-buttons">
-          <button className="toolbar-btn">
+          <button className="popup-btn ">
             <Undo size={24} />
             {/* undo */}
           </button>
-          <button className="toolbar-btn">
-            <Undo size={24} />
-            {/* undo */}
+          <button className="popup-btn">
+            <Redo size={24} />
+            {/* redo */}
           </button>
           <Slider size="small" />
         </div>
