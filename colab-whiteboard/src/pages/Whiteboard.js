@@ -7,7 +7,11 @@ import {
   MoveRight,
   ALargeSmall,
   StickyNote,
+  FilePlusCorner,
+  Undo,
+  Redo,
 } from "lucide-react";
+import Slider from "@mui/material/Slider";
 import "../styles/Whiteboard.css";
 
 const Whiteboard = () => {
@@ -164,34 +168,59 @@ const Whiteboard = () => {
 
       {/* TOOLBAR */}
       <div ref={toolbarRef} className="whiteboard-toolbar">
-        <button className="toolbar-btn">
-          <MousePointer2 size={24} />
-          {/* select */}
-        </button>
-        <button className="toolbar-btn">
-          <Highlighter size={24} />
-          {/* highlight */}
-        </button>
-        <button className="toolbar-btn">
-          <PencilLine size={24} />
-          {/* brush */}
-        </button>
-        <button className="toolbar-btn">
-          <Square size={24} />
-          {/* shapes */}
-        </button>
-        <button className="toolbar-btn">
-          <MoveRight size={24} />
-          {/* lines */}
-        </button>
-        <button className="toolbar-btn">
-          <ALargeSmall size={24} />
-          {/* text */}
-        </button>
-        <button className="toolbar-btn">
-          <StickyNote size={24} />
-          {/* sticky note */}
-        </button>
+        <div className="primary-buttons">
+          <button className="toolbar-btn">
+            <MousePointer2 size={24} />
+            {/* select */}
+          </button>
+          <button className="toolbar-btn">
+            <Highlighter size={24} />
+            {/* highlight */}
+          </button>
+          <button className="toolbar-btn">
+            <PencilLine size={24} />
+            {/* brush */}
+          </button>
+          <button className="toolbar-btn">
+            <Square size={24} />
+            {/* shapes */}
+          </button>
+          <button className="toolbar-btn">
+            <MoveRight size={24} />
+            {/* lines */}
+          </button>
+          <button className="toolbar-btn">
+            <ALargeSmall size={24} />
+            {/* text */}
+          </button>
+          <button className="toolbar-btn">
+            <StickyNote size={24} />
+            {/* sticky note */}
+          </button>
+          <button className="toolbar-btn">
+            <FilePlusCorner size={24} />
+            {/* file */}
+          </button>
+          <button className="toolbar-btn">
+            <Undo size={24} />
+            {/* undo */}
+          </button>
+          <button className="toolbar-btn">
+            <Redo size={24} />
+            {/* redo */}
+          </button>
+        </div>
+        <div className="popup-buttons">
+          <button className="toolbar-btn">
+            <Undo size={24} />
+            {/* undo */}
+          </button>
+          <button className="toolbar-btn">
+            <Undo size={24} />
+            {/* undo */}
+          </button>
+          <Slider size="small" />
+        </div>
       </div>
     </div>
   );
