@@ -23,6 +23,11 @@
   position: absolute;
   top: 0;
   left: 0;
+  cursor: crosshair;
+}
+
+.whiteboard-canvas.select-mode {
+  cursor: default;
 }
 
 .whiteboard-toolbar {
@@ -43,7 +48,7 @@
 }
 
 .whiteboard-toolbar.open {
-  min-height: 100px;
+  min-height: 97px;
 }
 
 .primary-buttons {
@@ -56,12 +61,14 @@
 .popup-buttons {
   width: 100%;
   position: relative;
-  background-color: #ffffff;
+  background-color: #fafafa;
   align-items: center;
   border-radius: 10px 10px 0 0;
-  border-bottom: 1px solid #e0e0e0;
-  gap: 6px;
-  padding: 4px;
+  border: 1px solid #d1d1d1;
+  border-bottom: none;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.08);
+  gap: 8px;
+  padding: 6px 10px;
   opacity: 0;
   max-height: 0;
   overflow: hidden;
@@ -72,7 +79,7 @@
 }
 
 .popup-buttons.open {
-  display: inline-block;
+  display: block;
   opacity: 1;
   max-height: 50px;
   transform: translateY(0);
@@ -100,6 +107,135 @@
   flex: 1;
   display: flex;
   align-items: center;
+}
+
+.shape-selector {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.shape-btn {
+  background-color: white;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  padding: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  transition: all 0.2s ease;
+}
+
+.shape-btn:hover {
+  background-color: #f0f0f0;
+}
+
+.shape-btn.active {
+  background-color: #222;
+  border-color: #222;
+}
+
+.shape-btn.active svg,
+.shape-btn.active .circle-icon,
+.shape-btn.active .triangle-icon {
+  color: white;
+  fill: white;
+}
+
+.circle-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #333;
+  background-color: transparent;
+}
+
+.triangle-icon {
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 14px solid #333;
+}
+
+.text-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.font-selector {
+  padding: 4px 8px;
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  background-color: white;
+  font-size: 12px;
+  min-width: 100px;
+}
+
+.popup-controls {
+  width: 100%;
+  gap: 8px;
+  align-items: center;
+}
+
+.line-style-selector {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.style-btn {
+  border: 1px solid #d0d0d0;
+  background: white;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #333;
+}
+
+.style-btn.active,
+.style-btn:hover {
+  border-color: #222;
+  background: #222;
+  color: #fff;
+}
+
+.file-btn {
+  border: 1px solid #d0d0d0;
+  background: #f9f9f9;
+  color: #333;
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.file-btn:hover {
+  background: #eee;
+}
+
+.file-list {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.file-item {
+  background: #f7f7f7;
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
 }
 
 .toolbar-btn,
