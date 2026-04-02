@@ -33,17 +33,10 @@
   background-color: var(--color-paper);
   border-radius: var(--radius-md);
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   align-items: center;
-  overflow: hidden;
-  min-height: 50px;
-  transition:
-    min-height 0.25s ease,
-    padding 0.25s ease;
-}
-
-.whiteboard-toolbar.open {
-  min-height: 100px;
+  height: 50px;
+  overflow: visible;
 }
 
 .primary-buttons {
@@ -51,32 +44,43 @@
   height: 50px;
   background-color: var(--color-ink);
   display: flex;
+  position: relative;
+  z-index: 3;
 }
 
 .popup-buttons {
   width: 100%;
-  position: relative;
+  position: absolute;
+  left: 0;
+  bottom: 50px;
   background-color: var(--color-paper);
+  display: flex;
   align-items: center;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   border-bottom: 1px solid var(--border-soft);
   gap: 6px;
   padding: 4px;
   opacity: 0;
-  max-height: 0;
-  overflow: hidden;
-  transform: translateY(-20px);
+  transform: translateY(8px);
+  visibility: hidden;
   pointer-events: none;
-  transition: all 0.25s ease;
-  display: none;
+  will-change: transform, opacity;
+  z-index: 1;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
 }
 
 .popup-buttons.open {
-  display: inline-block;
   opacity: 1;
-  max-height: 50px;
+  visibility: visible;
   transform: translateY(0);
   pointer-events: auto;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s;
 }
 
 .popup-controls {
@@ -150,12 +154,20 @@
   color: var(--color-paper);
 }
 
-.toolbar-btn:first-child {
+.whiteboard-toolbar:not(.open) .toolbar-btn:first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+.whiteboard-toolbar:not(.open) .toolbar-btn:last-child {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.whiteboard-toolbar.open .toolbar-btn:first-child {
   border-radius: 0 0 0 var(--radius-md);
 }
-.toolbar-btn:last-child {
+.whiteboard-toolbar.open .toolbar-btn:last-child {
   border-radius: 0 0 var(--radius-md) 0;
 }
+
 .popup-btn:first-child {
   border-radius: var(--radius-md) 0 0 0;
 }
