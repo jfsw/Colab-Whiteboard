@@ -1,35 +1,52 @@
 .register-container {
-  min-height: calc(100vh - 10vh);
+  min-height: calc(100vh - var(--navbar-height));
   display: flex;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 20px;
+  background:
+    radial-gradient(
+      circle at top left,
+      rgba(255, 255, 255, 0.08),
+      transparent 26%
+    ),
+    radial-gradient(
+      circle at bottom right,
+      rgba(255, 255, 255, 0.05),
+      transparent 22%
+    ),
+    linear-gradient(180deg, var(--color-ink) 0%, var(--color-ink-strong) 100%);
+  padding: 32px 20px 48px;
 }
 
 .register-form {
-  background: white;
-  padding: 40px;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  background: linear-gradient(
+    180deg,
+    var(--surface) 0%,
+    var(--surface-strong) 100%
+  );
+  padding: clamp(28px, 4vw, 40px);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
   width: 100%;
   max-width: 450px;
 }
 
 .register-form h1 {
   text-align: center;
-  color: #2c3e50;
+  color: var(--text);
   font-size: 28px;
-  margin-bottom: 30px;
+  margin-bottom: 28px;
+  letter-spacing: -0.03em;
 }
 
 .error-message {
-  background-color: #fee;
-  color: #c33;
+  background-color: var(--color-ink-strong);
+  color: var(--color-paper);
   padding: 12px;
-  border-radius: 4px;
+  border-radius: 14px;
   margin-bottom: 20px;
-  border-left: 4px solid #c33;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .form-group {
@@ -39,43 +56,52 @@
 .form-group label {
   display: block;
   margin-bottom: 8px;
-  color: #2c3e50;
+  color: var(--text);
   font-weight: 500;
 }
 
 .form-group input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
   font-size: 16px;
-  transition: border-color 0.3s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  background: var(--surface-strong);
+  color: var(--text);
 }
 
 .form-group input:focus {
   outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  border-color: var(--color-ink-strong);
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08);
 }
 
 .register-form button {
   width: 100%;
   padding: 12px;
-  background-color: #667eea;
-  color: white;
+  background-color: var(--color-ink-strong);
+  color: var(--color-paper);
   border: none;
-  border-radius: 4px;
+  border-radius: 999px;
   font-size: 16px;
   font-weight: bold;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
   margin-top: 10px;
 }
 
 .register-form button:hover:not(:disabled) {
-  background-color: #764ba2;
+  background-color: var(--color-ink);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.26);
 }
 
 .register-form button:disabled {
@@ -86,18 +112,17 @@
 .login-link {
   text-align: center;
   margin-top: 20px;
-  color: #7f8c8d;
+  color: var(--text-muted);
   font-size: 14px;
 }
 
 .login-link a {
-  color: #667eea;
-  text-decoration: none;
+  color: var(--text);
+  text-decoration: underline;
   font-weight: 500;
-  transition: color 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
 .login-link a:hover {
-  color: #764ba2;
-  text-decoration: underline;
+  opacity: 0.72;
 }

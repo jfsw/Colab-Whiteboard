@@ -1,97 +1,133 @@
 .home-container {
-  min-height: calc(100vh - 10vh);
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 0;
+  min-height: calc(100vh - var(--navbar-height));
+  background:
+    radial-gradient(
+      circle at top left,
+      rgba(255, 255, 255, 0.08),
+      transparent 28%
+    ),
+    radial-gradient(
+      circle at bottom right,
+      rgba(255, 255, 255, 0.05),
+      transparent 24%
+    ),
+    linear-gradient(180deg, var(--color-ink) 0%, var(--color-ink-strong) 100%);
+  padding: 32px clamp(20px, 4vw, 48px) 56px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 28px;
 }
 
 .hero-section {
-  min-height: 100%;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  min-height: auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: center;
-  text-align: center;
-  color: white;
-  padding: 40px 20px;
+  align-items: flex-start;
+  text-align: left;
+  color: var(--text);
+  padding: clamp(28px, 5vw, 56px);
+  background: linear-gradient(
+    180deg,
+    var(--surface) 0%,
+    var(--surface-strong) 100%
+  );
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  gap: 18px;
 }
 
 .hero-section h1 {
-  font-size: 48px;
-  margin-bottom: 20px;
-  font-weight: bold;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  max-width: 10ch;
 }
 
 .hero-section p {
-  font-size: 24px;
-  margin-bottom: 40px;
-  opacity: 0.95;
-  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+  max-width: 42ch;
+  font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+  line-height: 1.7;
+  color: var(--text-muted);
 }
 
 .cta-button {
-  background-color: #fff;
-  color: #667eea;
-  padding: 15px 40px;
+  background-color: var(--color-ink-strong);
+  color: var(--color-paper);
+  padding: 14px 28px;
   font-size: 18px;
   font-weight: bold;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
 }
 
 .cta-button:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  transform: translateY(-2px);
+  background-color: var(--color-ink);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
 }
 
 .features-section {
-  padding: 60px 20px;
-  background-color: #f8f9fa;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 0;
+  background-color: transparent;
 }
 
 .features-section h2 {
-  font-size: 36px;
-  text-align: center;
-  color: #2c3e50;
-  margin-bottom: 40px;
+  font-size: clamp(1.5rem, 2.4vw, 2.25rem);
+  text-align: left;
+  color: var(--text-inverse);
+  margin-bottom: 18px;
+  letter-spacing: -0.02em;
 }
 
 .features-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 30px;
-  max-width: 1200px;
-  margin: 0 auto;
+  gap: 20px;
 }
 
 .feature-card {
-  background: white;
-  padding: 30px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  text-align: center;
-  transition: all 0.3s ease;
+  background: linear-gradient(
+    180deg,
+    var(--color-ink-soft) 0%,
+    var(--color-ink-strong) 100%
+  );
+  color: var(--text-inverse);
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .feature-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
 }
 
 .feature-card h3 {
   font-size: 22px;
-  color: #667eea;
-  margin-bottom: 15px;
+  color: var(--color-paper);
+  margin-bottom: 12px;
 }
 
 .feature-card p {
-  color: #7f8c8d;
+  color: rgba(245, 245, 242, 0.76);
   font-size: 16px;
   line-height: 1.6;
 }

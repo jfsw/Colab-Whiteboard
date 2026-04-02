@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import '../styles/Boards.css';
+import React, { useState, useEffect } from "react";
+import "../styles/Boards.css";
 
 const Boards = () => {
   const [boards, setBoards] = useState([]);
@@ -11,8 +11,8 @@ const Boards = () => {
     setLoading(false);
   }, []);
 
-  if (loading) return <div>Loading boards...</div>;
-  if (error) return <div>Error: {error}</div>;
+  if (loading) return <div className="boards-container">Loading boards...</div>;
+  if (error) return <div className="boards-container">Error: {error}</div>;
 
   return (
     <div className="boards-container">
