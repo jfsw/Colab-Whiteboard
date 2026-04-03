@@ -1,9 +1,16 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "../styles/Whiteboard.css";
 import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardCanvas";
 import WhiteboardToolbar from "../features/whiteboard/components/WhiteboardToolbar";
 
 const Whiteboard = () => {
+  const panelSequenceTimeoutsRef = useRef([]);
+  const [panelTransition, setPanelTransition] = useState("");
+
+  const FADE_OUT_MS = 170;
+  const RESIZE_MS = 300;
+  const FADE_IN_MS = 190;
+
   const {
     canvasRef,
     containerRef,
@@ -24,17 +31,101 @@ const Whiteboard = () => {
     stopDrawing,
   } = useWhiteboardCanvas();
 
+  const popupTools = [
+    "brush",
+    "highlighter",
+    "shape",
+    "line",
+    "text",
+    "sticky",
+    "file",
+  ];
+
+  const getPanelMode = (tool, isChatbotOpen) => {
+    if (isChatbotOpen) return "chatbot";
+    return popupTools.includes(tool) ? "popup" : "closed";
+  };
+
+  const clearPanelSequence = () => {
+    panelSequenceTimeoutsRef.current.forEach((timeoutId) => {
+      window.clearTimeout(timeoutId);
+    });
+    panelSequenceTimeoutsRef.current = [];
+    setPanelTransition("");
+  };
+
+  const runPanelSwapSequence = ({ toMode, nextTool }) => {
+    const transitionBase =
+      toMode === "chatbot" ? "popup-chatbot" : "chatbot-popup";
+
+    setPanelTransition(`${transitionBase}-fade-out`);
+
+    const fadeOutTimeout = window.setTimeout(() => {
+      setPanelTransition(`${transitionBase}-resize`);
+
+      if (toMode === "chatbot") {
+        setAiChatbotOpen(true);
+        setActiveTool("select");
+      } else {
+        setAiChatbotOpen(false);
+        setActiveTool(nextTool);
+      }
+
+      const resizeTimeout = window.setTimeout(() => {
+        setPanelTransition(`${transitionBase}-fade-in`);
+
+        const fadeInTimeout = window.setTimeout(() => {
+          setPanelTransition("");
+        }, FADE_IN_MS);
+
+        panelSequenceTimeoutsRef.current.push(fadeInTimeout);
+      }, RESIZE_MS);
+
+      panelSequenceTimeoutsRef.current.push(resizeTimeout);
+    }, FADE_OUT_MS);
+
+    panelSequenceTimeoutsRef.current.push(fadeOutTimeout);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearPanelSequence();
+    };
+  }, []);
+
   const handleToolClick = (tool) => {
+    const fromMode = getPanelMode(activeTool, aiChatbotOpen);
+    const toMode = getPanelMode(tool, false);
+
+    clearPanelSequence();
+
+    if (fromMode === "chatbot" && toMode === "popup") {
+      runPanelSwapSequence({ toMode: "popup", nextTool: tool });
+      return;
+    }
+
     setAiChatbotOpen(false);
     setActiveTool(tool);
   };
 
   const handleAiChatbotClick = () => {
+    const fromMode = getPanelMode(activeTool, aiChatbotOpen);
+
+    clearPanelSequence();
+
     if (!aiChatbotOpen) {
+      if (fromMode === "popup") {
+        runPanelSwapSequence({ toMode: "chatbot", nextTool: "select" });
+        return;
+      }
+
+      setAiChatbotOpen(true);
       setActiveTool("select");
+      return;
     }
 
-    setAiChatbotOpen(!aiChatbotOpen);
+    setAiChatbotOpen(false);
+    setActiveTool("select");
   };
 
   const handleBrushSizeChange = (value) => {
@@ -68,6 +159,7 @@ const Whiteboard = () => {
         activeTool={activeTool}
         showPopup={showPopup}
         aiChatbotOpen={aiChatbotOpen}
+        panelTransition={panelTransition}
         brushColor={brushColor}
         brushSize={brushSize}
         onToolClick={handleToolClick}

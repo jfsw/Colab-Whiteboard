@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createWhiteboardClipPath } from "../utils/createWhiteboardClipPath";
+import {
+  createInsetRoundedRectPath,
+  createWhiteboardClipPath,
+} from "../utils/createWhiteboardClipPath";
 
 export const useWhiteboardCanvas = () => {
   const canvasRef = useRef(null);
@@ -39,7 +42,7 @@ export const useWhiteboardCanvas = () => {
   }, [aiChatbotRevealProgress]);
 
   useEffect(() => {
-    const target = showPopup ? 1 : 0;
+    const target = showPopup && !aiChatbotOpen ? 1 : 0;
     const startValue = popupRevealProgressRef.current;
 
     if (Math.abs(target - startValue) < 0.001) {
@@ -73,7 +76,7 @@ export const useWhiteboardCanvas = () => {
     return () => {
       window.cancelAnimationFrame(frameId);
     };
-  }, [showPopup]);
+  }, [showPopup, aiChatbotOpen]);
 
   useEffect(() => {
     const target = aiChatbotOpen ? 1 : 0;
@@ -134,16 +137,19 @@ export const useWhiteboardCanvas = () => {
     ctx.lineJoin = "round";
 
     const popupHeight = (popupRect?.height ?? 0) * popupRevealProgress;
-    const aiPanelHeight =
-      Math.max(rect.height - (toolbarRect?.height ?? 0) - popupHeight - 18, 0) *
-      aiChatbotRevealProgress;
-
-    const path = createWhiteboardClipPath({
-      width: rect.width,
-      height: rect.height,
-      toolbarWidth: toolbarRect?.width ?? 0,
-      toolbarHeight: (toolbarRect?.height ?? 0) + popupHeight + aiPanelHeight,
-    });
+    const toolbarWidth = toolbarRect?.width ?? 0;
+    const path = aiChatbotOpen
+      ? createInsetRoundedRectPath({
+          width: rect.width,
+          height: rect.height,
+          leftInset: toolbarWidth + 12,
+        })
+      : createWhiteboardClipPath({
+          width: rect.width,
+          height: rect.height,
+          toolbarWidth,
+          toolbarHeight: (toolbarRect?.height ?? 0) + popupHeight,
+        });
 
     const clipPath = new Path2D(path);
     ctx.reset();
@@ -151,7 +157,7 @@ export const useWhiteboardCanvas = () => {
 
     contextRef.current = ctx;
     setPathString(path);
-  }, [popupRevealProgress, aiChatbotRevealProgress]);
+  }, [popupRevealProgress, aiChatbotOpen]);
 
   useEffect(() => {
     const ctx = contextRef.current;
@@ -232,6 +238,7 @@ export const useWhiteboardCanvas = () => {
     activeTool,
     showPopup,
     aiChatbotOpen,
+    aiChatbotRevealProgress,
     setBrushColor,
     setBrushSize,
     setActiveTool,

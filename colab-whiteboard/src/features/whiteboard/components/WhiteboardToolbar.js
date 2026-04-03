@@ -20,6 +20,7 @@ const WhiteboardToolbar = ({
   activeTool,
   showPopup,
   aiChatbotOpen,
+  panelTransition,
   brushColor,
   brushSize,
   onToolClick,
@@ -279,7 +280,9 @@ const WhiteboardToolbar = ({
   return (
     <div
       ref={toolbarRef}
-      className={`whiteboard-toolbar ${showPopup || aiChatbotOpen ? "open" : ""}`}
+      className={`whiteboard-toolbar ${showPopup || aiChatbotOpen ? "open" : ""} ${
+        panelTransition ? `transition-${panelTransition}` : ""
+      }`}
     >
       <div className="primary-buttons">
         <button
@@ -355,36 +358,38 @@ const WhiteboardToolbar = ({
         </button>
       </div>
       <div className={`ai-chatbot-panel ${aiChatbotOpen ? "open" : ""}`}>
-        <div className="ai-chatbot-header">
-          <div>
-            <div className="ai-chatbot-eyebrow">Mockup</div>
-            <div className="ai-chatbot-title">AI chatbot</div>
+        <div className="ai-chatbot-panel-inner">
+          <div className="ai-chatbot-header">
+            <div>
+              <div className="ai-chatbot-eyebrow">Mockup</div>
+              <div className="ai-chatbot-title">AI chatbot</div>
+            </div>
+            <span className="ai-chatbot-status">Preview</span>
           </div>
-          <span className="ai-chatbot-status">Preview</span>
-        </div>
-        <div className="ai-chatbot-body">
-          <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
-            Ask me to summarize a board, rewrite notes, or draft a follow-up.
+          <div className="ai-chatbot-body">
+            <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
+              Ask me to summarize a board, rewrite notes, or draft a follow-up.
+            </div>
+            <div className="ai-chatbot-bubble ai-chatbot-bubble--user">
+              Turn this sketch into meeting notes.
+            </div>
+            <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
+              I can do that. This panel is just a visual placeholder for now.
+            </div>
           </div>
-          <div className="ai-chatbot-bubble ai-chatbot-bubble--user">
-            Turn this sketch into meeting notes.
-          </div>
-          <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
-            I can do that. This panel is just a visual placeholder for now.
-          </div>
-        </div>
-        <div className="ai-chatbot-composer">
-          <textarea
-            className="ai-chatbot-input"
-            placeholder="Type a message to the chatbot..."
-            rows={4}
-            readOnly
-          />
-          <div className="ai-chatbot-footer">
-            <span className="ai-chatbot-hint">Mock interaction only</span>
-            <button className="ai-chatbot-send" type="button">
-              Send
-            </button>
+          <div className="ai-chatbot-composer">
+            <textarea
+              className="ai-chatbot-input"
+              placeholder="Type a message to the chatbot..."
+              rows={4}
+              readOnly
+            />
+            <div className="ai-chatbot-footer">
+              <span className="ai-chatbot-hint">Mock interaction only</span>
+              <button className="ai-chatbot-send" type="button">
+                Send
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -392,7 +397,7 @@ const WhiteboardToolbar = ({
         ref={popupRef}
         className={`popup-buttons ${showPopup ? "open" : ""}`}
       >
-        {renderPopupContent()}
+        <div className="popup-buttons-inner">{renderPopupContent()}</div>
       </div>
     </div>
   );
