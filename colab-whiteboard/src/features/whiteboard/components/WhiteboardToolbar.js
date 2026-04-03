@@ -16,7 +16,7 @@ import Slider from "@mui/material/Slider";
 
 const WhiteboardToolbar = ({
   toolbarRef,
-  popupRef,
+  auxPanelRef,
   activeTool,
   showPopup,
   aiChatbotOpen,
@@ -39,6 +39,7 @@ const WhiteboardToolbar = ({
   const [textAlign, setTextAlign] = useState("left");
   const [stickyColor, setStickyColor] = useState("#ffd966");
   const [stickySize, setStickySize] = useState("M");
+  const panelMode = aiChatbotOpen ? "chatbot" : showPopup ? "popup" : "closed";
 
   const renderPaintControls = (isHighlighter = false) => (
     <>
@@ -357,8 +358,17 @@ const WhiteboardToolbar = ({
           <Redo size={24} />
         </button>
       </div>
-      <div className={`ai-chatbot-panel ${aiChatbotOpen ? "open" : ""}`}>
-        <div className="ai-chatbot-panel-inner">
+      <div
+        ref={auxPanelRef}
+        className={`whiteboard-aux-panel mode-${panelMode}`}
+      >
+        <div className="whiteboard-aux-panel-surface" />
+
+        <div className="whiteboard-aux-panel-slot whiteboard-aux-panel-slot--popup">
+          <div className="popup-buttons-content">{renderPopupContent()}</div>
+        </div>
+
+        <div className="whiteboard-aux-panel-slot whiteboard-aux-panel-slot--chatbot">
           <div className="ai-chatbot-header">
             <div>
               <div className="ai-chatbot-eyebrow">Mockup</div>
@@ -392,12 +402,6 @@ const WhiteboardToolbar = ({
             </div>
           </div>
         </div>
-      </div>
-      <div
-        ref={popupRef}
-        className={`popup-buttons ${showPopup ? "open" : ""}`}
-      >
-        <div className="popup-buttons-inner">{renderPopupContent()}</div>
       </div>
     </div>
   );

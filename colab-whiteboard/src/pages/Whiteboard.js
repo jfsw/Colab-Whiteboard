@@ -7,15 +7,15 @@ const Whiteboard = () => {
   const panelSequenceTimeoutsRef = useRef([]);
   const [panelTransition, setPanelTransition] = useState("");
 
-  const FADE_OUT_MS = 170;
-  const RESIZE_MS = 300;
-  const FADE_IN_MS = 190;
+  const FADE_OUT_MS = 220;
+  const RESIZE_MS = 360;
+  const FADE_IN_MS = 230;
 
   const {
     canvasRef,
     containerRef,
     toolbarRef,
-    popupRef,
+    auxPanelRef,
     pathString,
     brushColor,
     brushSize,
@@ -140,6 +140,10 @@ const Whiteboard = () => {
             className="whiteboard-border-path"
             d={pathString}
             strokeWidth="5"
+            shapeRendering="geometricPrecision"
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         </svg>
 
@@ -155,7 +159,7 @@ const Whiteboard = () => {
 
       <WhiteboardToolbar
         toolbarRef={toolbarRef}
-        popupRef={popupRef}
+        auxPanelRef={auxPanelRef}
         activeTool={activeTool}
         showPopup={showPopup}
         aiChatbotOpen={aiChatbotOpen}
