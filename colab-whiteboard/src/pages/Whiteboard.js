@@ -14,16 +14,27 @@ const Whiteboard = () => {
     brushSize,
     activeTool,
     showPopup,
+    aiChatbotOpen,
     setBrushColor,
     setBrushSize,
     setActiveTool,
+    setAiChatbotOpen,
     startDrawing,
     draw,
     stopDrawing,
   } = useWhiteboardCanvas();
 
   const handleToolClick = (tool) => {
+    setAiChatbotOpen(false);
     setActiveTool(tool);
+  };
+
+  const handleAiChatbotClick = () => {
+    if (!aiChatbotOpen) {
+      setActiveTool("select");
+    }
+
+    setAiChatbotOpen(!aiChatbotOpen);
   };
 
   const handleBrushSizeChange = (value) => {
@@ -34,7 +45,11 @@ const Whiteboard = () => {
     <div className="whiteboard-container">
       <div ref={containerRef} className="whiteboard-inner-container">
         <svg className="whiteboard-border">
-          <path d={pathString} stroke="black" strokeWidth="5" fill="white" />
+          <path
+            className="whiteboard-border-path"
+            d={pathString}
+            strokeWidth="5"
+          />
         </svg>
 
         <canvas
@@ -52,11 +67,13 @@ const Whiteboard = () => {
         popupRef={popupRef}
         activeTool={activeTool}
         showPopup={showPopup}
+        aiChatbotOpen={aiChatbotOpen}
         brushColor={brushColor}
         brushSize={brushSize}
         onToolClick={handleToolClick}
         onBrushColorChange={setBrushColor}
         onBrushSizeChange={handleBrushSizeChange}
+        onAiChatbotClick={handleAiChatbotClick}
       />
     </div>
   );

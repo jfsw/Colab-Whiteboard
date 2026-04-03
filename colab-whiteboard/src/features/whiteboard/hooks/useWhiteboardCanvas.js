@@ -15,12 +15,28 @@ export const useWhiteboardCanvas = () => {
   const [activeTool, setActiveTool] = useState("select");
   const [popupRevealProgress, setPopupRevealProgress] = useState(0);
   const popupRevealProgressRef = useRef(0);
+  const [aiChatbotOpen, setAiChatbotOpen] = useState(false);
+  const [aiChatbotRevealProgress, setAiChatbotRevealProgress] = useState(0);
+  const aiChatbotRevealProgressRef = useRef(0);
 
-  const showPopup = activeTool === "brush" || activeTool === "highlighter";
+  const popupTools = [
+    "brush",
+    "highlighter",
+    "shape",
+    "line",
+    "text",
+    "sticky",
+    "file",
+  ];
+  const showPopup = popupTools.includes(activeTool);
 
   useEffect(() => {
     popupRevealProgressRef.current = popupRevealProgress;
   }, [popupRevealProgress]);
+
+  useEffect(() => {
+    aiChatbotRevealProgressRef.current = aiChatbotRevealProgress;
+  }, [aiChatbotRevealProgress]);
 
   useEffect(() => {
     const target = showPopup ? 1 : 0;
@@ -59,6 +75,43 @@ export const useWhiteboardCanvas = () => {
     };
   }, [showPopup]);
 
+  useEffect(() => {
+    const target = aiChatbotOpen ? 1 : 0;
+    const startValue = aiChatbotRevealProgressRef.current;
+
+    if (Math.abs(target - startValue) < 0.001) {
+      setAiChatbotRevealProgress(target);
+      return;
+    }
+
+    let frameId;
+    let startTime;
+    const durationMs = 240;
+
+    const step = (timestamp) => {
+      if (!startTime) {
+        startTime = timestamp;
+      }
+
+      const elapsed = timestamp - startTime;
+      const linearProgress = Math.min(elapsed / durationMs, 1);
+      const easedProgress = 1 - Math.pow(1 - linearProgress, 3);
+      const nextValue = startValue + (target - startValue) * easedProgress;
+
+      setAiChatbotRevealProgress(nextValue);
+
+      if (linearProgress < 1) {
+        frameId = window.requestAnimationFrame(step);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(step);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [aiChatbotOpen]);
+
   const setupCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -81,12 +134,15 @@ export const useWhiteboardCanvas = () => {
     ctx.lineJoin = "round";
 
     const popupHeight = (popupRect?.height ?? 0) * popupRevealProgress;
+    const aiPanelHeight =
+      Math.max(rect.height - (toolbarRect?.height ?? 0) - popupHeight - 18, 0) *
+      aiChatbotRevealProgress;
 
     const path = createWhiteboardClipPath({
       width: rect.width,
       height: rect.height,
       toolbarWidth: toolbarRect?.width ?? 0,
-      toolbarHeight: (toolbarRect?.height ?? 0) + popupHeight,
+      toolbarHeight: (toolbarRect?.height ?? 0) + popupHeight + aiPanelHeight,
     });
 
     const clipPath = new Path2D(path);
@@ -95,7 +151,7 @@ export const useWhiteboardCanvas = () => {
 
     contextRef.current = ctx;
     setPathString(path);
-  }, [popupRevealProgress]);
+  }, [popupRevealProgress, aiChatbotRevealProgress]);
 
   useEffect(() => {
     const ctx = contextRef.current;
@@ -175,9 +231,11 @@ export const useWhiteboardCanvas = () => {
     brushSize,
     activeTool,
     showPopup,
+    aiChatbotOpen,
     setBrushColor,
     setBrushSize,
     setActiveTool,
+    setAiChatbotOpen,
     startDrawing,
     draw,
     stopDrawing,

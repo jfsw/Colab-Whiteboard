@@ -19,6 +19,11 @@
   pointer-events: none;
 }
 
+.whiteboard-border-path {
+  stroke: var(--color-line);
+  fill: var(--color-paper);
+}
+
 .whiteboard-canvas {
   position: absolute;
   top: 0;
@@ -29,7 +34,7 @@
   width: var(--toolbar-width);
   position: absolute;
   bottom: 5px;
-  left: 5px;
+  left: 7px;
   background-color: var(--color-paper);
   border-radius: var(--radius-md);
   display: flex;
@@ -45,11 +50,18 @@
   background-color: var(--color-ink);
   display: flex;
   position: relative;
-  z-index: 3;
+  z-index: 2;
+  border-top: 1px solid transparent;
+  transition: border-top-color 0.14s ease;
+}
+
+.whiteboard-toolbar.open .primary-buttons {
+  border-top-color: var(--border-soft);
 }
 
 .popup-buttons {
   width: 100%;
+  min-height: 50px;
   position: absolute;
   left: 0;
   bottom: 50px;
@@ -57,7 +69,6 @@
   display: flex;
   align-items: center;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
-  border-bottom: 1px solid var(--border-soft);
   gap: 6px;
   padding: 4px;
   opacity: 0;
@@ -67,9 +78,9 @@
   will-change: transform, opacity;
   z-index: 1;
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease,
-    visibility 0s linear 0.2s;
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0s linear 0.18s;
 }
 
 .popup-buttons.open {
@@ -78,8 +89,8 @@
   transform: translateY(0);
   pointer-events: auto;
   transition:
-    opacity 0.2s ease,
-    transform 0.2s ease,
+    opacity 0.18s ease 0.08s,
+    transform 0.18s ease 0.08s,
     visibility 0s;
 }
 
@@ -87,8 +98,29 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 50%;
+  width: 100%;
   min-width: 150px;
+}
+
+.popup-controls--compact {
+  min-width: 120px;
+  width: auto;
+  flex: 1;
+}
+
+.popup-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popup-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  min-width: 56px;
 }
 
 .popup-color input[type="color"] {
@@ -106,8 +138,7 @@
   align-items: center;
 }
 
-.toolbar-btn,
-.popup-btn {
+.toolbar-btn {
   background-color: var(--color-paper);
   height: 100%;
   flex: 1;
@@ -119,13 +150,11 @@
   align-items: center;
   justify-content: center;
   color: var(--color-text);
-  transition: all 0.2s ease;
   position: relative;
-
-  &:hover {
-    background-color: var(--surface);
-    color: var(--color-ink);
-  }
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-radius 0.12s ease;
 
   &:active {
     background-color: var(--color-paper-muted);
@@ -136,12 +165,40 @@
   }
 
   svg {
-    transition: transform 0.15s ease;
+    transition: transform 0.2s ease;
   }
 
   &:hover svg {
-    transform: scale(1.1);
+    transform: scale(1.15);
   }
+}
+
+.popup-chip {
+  background-color: var(--color-paper);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--color-text);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s ease;
+}
+
+.popup-chip:hover {
+  transform: scale(1.12);
+  border-color: var(--color-text);
+}
+
+.popup-chip.active {
+  background-color: var(--color-ink-soft);
+  border-color: var(--color-ink-soft);
+  color: var(--color-paper);
 }
 
 .toolbar-btn.active {
@@ -168,9 +225,168 @@
   border-radius: 0 0 var(--radius-md) 0;
 }
 
-.popup-btn:first-child {
-  border-radius: var(--radius-md) 0 0 0;
+.popup-buttons > :first-child {
+  margin-left: 2px;
 }
-.popup-btn:last-child {
-  border-radius: 0 var(--radius-md) 0 0;
+
+.popup-buttons > :last-child {
+  margin-right: 2px;
+}
+
+.ai-chatbot-panel {
+  width: 100%;
+  height: calc(100vh - var(--navbar-height) - 70px);
+  position: absolute;
+  left: 0;
+  bottom: 50px;
+  background: linear-gradient(
+    180deg,
+    var(--color-paper),
+    var(--color-paper-soft)
+  );
+  border: 1px solid var(--border-soft);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  opacity: 0;
+  transform: translateY(12px);
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease,
+    visibility 0s linear 0.22s;
+}
+
+.ai-chatbot-panel.open {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 0.22s ease 0.04s,
+    transform 0.22s ease 0.04s,
+    visibility 0s;
+}
+
+.ai-chatbot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.ai-chatbot-eyebrow {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ai-chatbot-title {
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.ai-chatbot-status {
+  background-color: var(--color-paper-muted);
+  border-radius: 999px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 6px 10px;
+  text-transform: uppercase;
+}
+
+.ai-chatbot-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.ai-chatbot-bubble {
+  max-width: 92%;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 10px 12px;
+}
+
+.ai-chatbot-bubble--assistant {
+  align-self: flex-start;
+  background-color: var(--color-paper);
+  color: var(--color-text);
+}
+
+.ai-chatbot-bubble--user {
+  align-self: flex-end;
+  background-color: var(--color-ink-soft);
+  color: var(--color-paper);
+}
+
+.ai-chatbot-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.ai-chatbot-input {
+  width: 100%;
+  resize: none;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  background-color: var(--color-paper);
+  color: var(--color-text);
+  font: inherit;
+  padding: 12px 14px;
+  outline: none;
+}
+
+.ai-chatbot-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.ai-chatbot-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-chatbot-hint {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.ai-chatbot-send {
+  border: none;
+  background-color: var(--color-ink-soft);
+  border-radius: 999px;
+  color: var(--color-paper);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 16px;
+}
+
+.toolbar-btn--ai.active {
+  background-color: var(--color-ink-soft);
+  color: var(--color-paper);
 }
