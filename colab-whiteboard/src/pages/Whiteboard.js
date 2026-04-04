@@ -28,6 +28,11 @@ const Whiteboard = () => {
       initialMode: "closed",
     });
 
+  const visualPanelModeForCanvas =
+    shellMode === "closed" && phase === "resizing" && contentMode !== "closed"
+      ? contentMode
+      : shellMode;
+
   const {
     canvasRef,
     containerRef,
@@ -46,7 +51,9 @@ const Whiteboard = () => {
     draw,
     stopDrawing,
   } = useWhiteboardCanvas({
-    visualPanelMode: shellMode,
+    visualPanelMode: visualPanelModeForCanvas,
+    panelShellMode: shellMode,
+    panelPhase: phase,
   });
 
   const panelIntentMode = getPanelIntentMode(activeTool, aiChatbotOpen);

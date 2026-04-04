@@ -113,9 +113,7 @@ export const useToolbarMotion = ({
       };
 
       const shouldFadeOutCurrentContent =
-        currentShellMode !== "closed" &&
-        nextMode !== "closed" &&
-        currentShellMode !== nextMode;
+        currentShellMode !== "closed" && currentShellMode !== nextMode;
 
       if (shouldFadeOutCurrentContent) {
         setPhase("exiting");
@@ -126,10 +124,6 @@ export const useToolbarMotion = ({
 
         sequenceRef.current.timers.push(exitTimer);
         return;
-      }
-
-      if (nextMode === "closed") {
-        setContentMode("closed");
       }
 
       beginResize();

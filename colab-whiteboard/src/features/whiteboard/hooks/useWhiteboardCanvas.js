@@ -4,7 +4,11 @@ import {
   createWhiteboardClipPath,
 } from "../utils/createWhiteboardClipPath";
 
-export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
+export const useWhiteboardCanvas = ({
+  visualPanelMode = "closed",
+  panelShellMode = "closed",
+  panelPhase = "idle",
+} = {}) => {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const toolbarRef = useRef(null);
@@ -52,20 +56,28 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
 
     const isPopupVisible = visualPanelMode === "popup";
     const isChatbotVisible = visualPanelMode === "chatbot";
-    const popupHeight = isPopupVisible ? (auxPanelRect?.height ?? 0) : 0;
+    const isChatbotClosing =
+      isChatbotVisible &&
+      panelShellMode === "closed" &&
+      panelPhase === "resizing";
+
+    const auxPanelHeight = auxPanelRect?.height ?? 0;
+    const panelFollowHeight =
+      isPopupVisible || isChatbotClosing ? auxPanelHeight : 0;
     const toolbarWidth = toolbarRect?.width ?? 0;
-    const path = isChatbotVisible
-      ? createInsetRoundedRectPath({
-          width: rect.width,
-          height: rect.height,
-          leftInset: toolbarWidth + 12,
-        })
-      : createWhiteboardClipPath({
-          width: rect.width,
-          height: rect.height,
-          toolbarWidth,
-          toolbarHeight: (toolbarRect?.height ?? 0) + popupHeight,
-        });
+    const path =
+      isChatbotVisible && !isChatbotClosing
+        ? createInsetRoundedRectPath({
+            width: rect.width,
+            height: rect.height,
+            leftInset: toolbarWidth + 12,
+          })
+        : createWhiteboardClipPath({
+            width: rect.width,
+            height: rect.height,
+            toolbarWidth,
+            toolbarHeight: (toolbarRect?.height ?? 0) + panelFollowHeight,
+          });
 
     const clipPath = new Path2D(path);
     ctx.reset();
@@ -73,7 +85,7 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
 
     contextRef.current = ctx;
     setPathString(path);
-  }, [visualPanelMode]);
+  }, [panelPhase, panelShellMode, visualPanelMode]);
 
   useEffect(() => {
     const ctx = contextRef.current;
