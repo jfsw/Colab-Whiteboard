@@ -365,7 +365,7 @@ const WhiteboardToolbar = ({
           <Redo size={24} />
         </button>
       </div>
-      <div ref={popupRef} className="toolbar-panel-shell">
+      <div ref={auxPanelRef} className="toolbar-panel-shell">
         <div className="toolbar-panel-layer toolbar-panel-layer--chatbot">
           <div className="ai-chatbot-panel-inner">
             <div className="ai-chatbot-header">

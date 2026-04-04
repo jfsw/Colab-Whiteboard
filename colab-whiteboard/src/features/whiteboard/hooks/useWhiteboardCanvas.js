@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createWhiteboardClipPath } from "../utils/createWhiteboardClipPath";
+import {
+  createInsetRoundedRectPath,
+  createWhiteboardClipPath,
+} from "../utils/createWhiteboardClipPath";
 
 export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
   const canvasRef = useRef(null);
@@ -36,6 +39,7 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
 
     const rect = container.getBoundingClientRect();
     const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
+    const auxPanelRect = auxPanel ? auxPanel.getBoundingClientRect() : null;
 
     canvas.width = rect.width;
     canvas.height = rect.height;
@@ -48,7 +52,7 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
 
     const isPopupVisible = visualPanelMode === "popup";
     const isChatbotVisible = visualPanelMode === "chatbot";
-    const popupHeight = isPopupVisible ? (popupRect?.height ?? 0) : 0;
+    const popupHeight = isPopupVisible ? (auxPanelRect?.height ?? 0) : 0;
     const toolbarWidth = toolbarRect?.width ?? 0;
     const path = isChatbotVisible
       ? createInsetRoundedRectPath({
@@ -85,7 +89,7 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
     const observedNodes = [
       containerRef.current,
       toolbarRef.current,
-      popupRef.current,
+      auxPanelRef.current,
     ].filter(Boolean);
 
     const resizeObserver = new ResizeObserver(() => {
