@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  createInsetRoundedRectPath,
-  createWhiteboardClipPath,
-} from "../utils/createWhiteboardClipPath";
+import { createWhiteboardClipPath } from "../utils/createWhiteboardClipPath";
 
 export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const toolbarRef = useRef(null);
-  const popupRef = useRef(null);
+  const auxPanelRef = useRef(null);
   const contextRef = useRef(null);
 
   const [isDrawing, setIsDrawing] = useState(false);
@@ -33,13 +30,12 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     const toolbar = toolbarRef.current;
-    const popup = popupRef.current;
+    const auxPanel = auxPanelRef.current;
 
     if (!canvas || !container) return;
 
     const rect = container.getBoundingClientRect();
     const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
-    const popupRect = popup ? popup.getBoundingClientRect() : null;
 
     canvas.width = rect.width;
     canvas.height = rect.height;
@@ -99,9 +95,28 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
     observedNodes.forEach((node) => resizeObserver.observe(node));
     window.addEventListener("resize", setupCanvas);
 
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            setupCanvas();
+          })
+        : null;
+
+    if (observer && toolbarRef.current) {
+      observer.observe(toolbarRef.current);
+    }
+
+    if (observer && auxPanelRef.current) {
+      observer.observe(auxPanelRef.current);
+    }
+
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener("resize", setupCanvas);
+
+      if (observer) {
+        observer.disconnect();
+      }
     };
   }, [setupCanvas]);
 
@@ -159,7 +174,7 @@ export const useWhiteboardCanvas = ({ visualPanelMode = "closed" } = {}) => {
     canvasRef,
     containerRef,
     toolbarRef,
-    popupRef,
+    auxPanelRef,
     pathString,
     brushColor,
     brushSize,

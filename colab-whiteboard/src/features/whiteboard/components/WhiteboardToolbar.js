@@ -16,7 +16,7 @@ import Slider from "@mui/material/Slider";
 
 const WhiteboardToolbar = ({
   toolbarRef,
-  popupRef,
+  auxPanelRef,
   activeTool,
   isChatbotActive,
   panelShellMode,

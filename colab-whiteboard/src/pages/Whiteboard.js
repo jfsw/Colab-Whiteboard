@@ -32,7 +32,7 @@ const Whiteboard = () => {
     canvasRef,
     containerRef,
     toolbarRef,
-    popupRef,
+    auxPanelRef,
     pathString,
     brushColor,
     brushSize,
@@ -83,6 +83,10 @@ const Whiteboard = () => {
             className="whiteboard-border-path"
             d={pathString}
             strokeWidth="5"
+            shapeRendering="geometricPrecision"
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
         </svg>
 
@@ -98,7 +102,7 @@ const Whiteboard = () => {
 
       <WhiteboardToolbar
         toolbarRef={toolbarRef}
-        popupRef={popupRef}
+        auxPanelRef={auxPanelRef}
         activeTool={activeTool}
         isChatbotActive={aiChatbotOpen}
         panelShellMode={shellMode}
