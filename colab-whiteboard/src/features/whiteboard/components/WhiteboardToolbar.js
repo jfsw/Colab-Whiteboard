@@ -18,9 +18,11 @@ const WhiteboardToolbar = ({
   toolbarRef,
   popupRef,
   activeTool,
-  showPopup,
-  aiChatbotOpen,
-  panelTransition,
+  isChatbotActive,
+  panelShellMode,
+  panelContentMode,
+  panelPhase,
+  isPanelTransitioning,
   brushColor,
   brushSize,
   onToolClick,
@@ -39,6 +41,17 @@ const WhiteboardToolbar = ({
   const [textAlign, setTextAlign] = useState("left");
   const [stickyColor, setStickyColor] = useState("#ffd966");
   const [stickySize, setStickySize] = useState("M");
+  const isPanelOpen = panelShellMode !== "closed";
+  const toolbarClassName = [
+    "whiteboard-toolbar",
+    isPanelOpen ? "open" : "",
+    `shell-${panelShellMode}`,
+    `content-${panelContentMode}`,
+    `phase-${panelPhase}`,
+    isPanelTransitioning ? "is-transitioning" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const renderPaintControls = (isHighlighter = false) => (
     <>
@@ -278,17 +291,12 @@ const WhiteboardToolbar = ({
   };
 
   return (
-    <div
-      ref={toolbarRef}
-      className={`whiteboard-toolbar ${showPopup || aiChatbotOpen ? "open" : ""} ${
-        panelTransition ? `transition-${panelTransition}` : ""
-      }`}
-    >
+    <div ref={toolbarRef} className={toolbarClassName}>
       <div className="primary-buttons">
         <button
           onClick={() => onToolClick("select")}
           className={`toolbar-btn ${
-            activeTool === "select" && !aiChatbotOpen ? "active" : ""
+            activeTool === "select" && !isChatbotActive ? "active" : ""
           }`}
           title="Select"
         >
@@ -345,7 +353,7 @@ const WhiteboardToolbar = ({
         </button>
         <button
           onClick={onAiChatbotClick}
-          className={`toolbar-btn toolbar-btn--ai ${aiChatbotOpen ? "active" : ""}`}
+          className={`toolbar-btn toolbar-btn--ai ${isChatbotActive ? "active" : ""}`}
           title="AI chatbot"
         >
           <Bot size={24} />
@@ -357,47 +365,47 @@ const WhiteboardToolbar = ({
           <Redo size={24} />
         </button>
       </div>
-      <div className={`ai-chatbot-panel ${aiChatbotOpen ? "open" : ""}`}>
-        <div className="ai-chatbot-panel-inner">
-          <div className="ai-chatbot-header">
-            <div>
-              <div className="ai-chatbot-eyebrow">Mockup</div>
-              <div className="ai-chatbot-title">AI chatbot</div>
+      <div ref={popupRef} className="toolbar-panel-shell">
+        <div className="toolbar-panel-layer toolbar-panel-layer--chatbot">
+          <div className="ai-chatbot-panel-inner">
+            <div className="ai-chatbot-header">
+              <div>
+                <div className="ai-chatbot-eyebrow">Mockup</div>
+                <div className="ai-chatbot-title">AI chatbot</div>
+              </div>
+              <span className="ai-chatbot-status">Preview</span>
             </div>
-            <span className="ai-chatbot-status">Preview</span>
-          </div>
-          <div className="ai-chatbot-body">
-            <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
-              Ask me to summarize a board, rewrite notes, or draft a follow-up.
+            <div className="ai-chatbot-body">
+              <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
+                Ask me to summarize a board, rewrite notes, or draft a
+                follow-up.
+              </div>
+              <div className="ai-chatbot-bubble ai-chatbot-bubble--user">
+                Turn this sketch into meeting notes.
+              </div>
+              <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
+                I can do that. This panel is just a visual placeholder for now.
+              </div>
             </div>
-            <div className="ai-chatbot-bubble ai-chatbot-bubble--user">
-              Turn this sketch into meeting notes.
-            </div>
-            <div className="ai-chatbot-bubble ai-chatbot-bubble--assistant">
-              I can do that. This panel is just a visual placeholder for now.
-            </div>
-          </div>
-          <div className="ai-chatbot-composer">
-            <textarea
-              className="ai-chatbot-input"
-              placeholder="Type a message to the chatbot..."
-              rows={4}
-              readOnly
-            />
-            <div className="ai-chatbot-footer">
-              <span className="ai-chatbot-hint">Mock interaction only</span>
-              <button className="ai-chatbot-send" type="button">
-                Send
-              </button>
+            <div className="ai-chatbot-composer">
+              <textarea
+                className="ai-chatbot-input"
+                placeholder="Type a message to the chatbot..."
+                rows={4}
+                readOnly
+              />
+              <div className="ai-chatbot-footer">
+                <span className="ai-chatbot-hint">Mock interaction only</span>
+                <button className="ai-chatbot-send" type="button">
+                  Send
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div
-        ref={popupRef}
-        className={`popup-buttons ${showPopup ? "open" : ""}`}
-      >
-        <div className="popup-buttons-inner">{renderPopupContent()}</div>
+        <div className="toolbar-panel-layer toolbar-panel-layer--popup">
+          <div className="popup-buttons-inner">{renderPopupContent()}</div>
+        </div>
       </div>
     </div>
   );

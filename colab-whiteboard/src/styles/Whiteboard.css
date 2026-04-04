@@ -31,10 +31,13 @@
 }
 
 .whiteboard-toolbar {
+  --toolbar-exit-ms: 120ms;
+  --toolbar-resize-ms: 230ms;
+  --toolbar-enter-ms: 140ms;
   width: var(--toolbar-width);
   position: absolute;
   bottom: 5px;
-  left: 7px;
+  left: 5px;
   background-color: var(--color-paper);
   border-radius: var(--radius-md);
   display: flex;
@@ -42,6 +45,7 @@
   align-items: center;
   height: 50px;
   overflow: visible;
+  transform: translateZ(0);
 }
 
 .primary-buttons {
@@ -52,36 +56,84 @@
   position: relative;
   z-index: 2;
   border-top: 1px solid transparent;
-  transition: border-top-color 0.14s ease;
+  transition: border-top-color 0.24s ease;
 }
 
 .whiteboard-toolbar.open .primary-buttons {
   border-top-color: var(--border-soft);
 }
 
-.popup-buttons {
+.toolbar-panel-shell {
   width: 100%;
-  min-height: 50px;
+  height: 0;
   position: absolute;
   left: 0;
   bottom: 50px;
+  background: linear-gradient(
+    180deg,
+    var(--color-paper),
+    var(--color-paper-soft)
+  );
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border: 1px solid var(--border-soft);
+  border-bottom: none;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+  will-change: height, opacity;
+  z-index: 1;
+  transition:
+    height var(--toolbar-resize-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    visibility 0s linear var(--toolbar-resize-ms);
+}
+
+.whiteboard-toolbar.shell-popup .toolbar-panel-shell {
+  height: 50px;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    height var(--toolbar-resize-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    visibility 0s;
+}
+
+.whiteboard-toolbar.shell-chatbot .toolbar-panel-shell {
+  height: calc(100vh - var(--navbar-height) - 60px);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    height var(--toolbar-resize-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    visibility 0s;
+}
+
+.toolbar-panel-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+  will-change: opacity, transform;
+  transition:
+    opacity var(--toolbar-enter-ms) ease,
+    transform var(--toolbar-enter-ms) cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear var(--toolbar-enter-ms);
+}
+
+.toolbar-panel-layer--popup {
   background-color: var(--color-paper);
   display: flex;
   align-items: center;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
   gap: 6px;
   padding: 4px;
-  opacity: 0;
-  transform: translateY(18px) scaleY(0.86);
-  transform-origin: bottom center;
-  visibility: hidden;
-  pointer-events: none;
-  will-change: transform, opacity;
-  z-index: 1;
-  transition:
-    opacity 0.2s ease,
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.24s;
 }
 
 .popup-buttons-inner {
@@ -89,23 +141,20 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  opacity: 0;
-  transition: opacity 0.17s ease;
 }
 
-.popup-buttons.open .popup-buttons-inner {
-  opacity: 1;
-}
-
-.popup-buttons.open {
+.whiteboard-toolbar.content-popup .toolbar-panel-layer--popup {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0) scaleY(1);
   pointer-events: auto;
-  transition:
-    opacity 0.2s ease,
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s;
+  transform: translateY(0);
+  transition-delay: 0ms;
+}
+
+.toolbar-panel-layer--chatbot {
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
 }
 
 .popup-controls {
@@ -166,9 +215,9 @@
   color: var(--color-text);
   position: relative;
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    border-radius 0.12s ease;
+    background-color 0.32s ease,
+    color 0.32s ease,
+    border-radius 0.24s ease;
 
   &:active {
     background-color: var(--color-paper-muted);
@@ -179,7 +228,7 @@
   }
 
   svg {
-    transition: transform 0.2s ease;
+    transition: transform 0.3s ease;
   }
 
   &:hover svg {
@@ -201,7 +250,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 0.2s ease;
+  transition:
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    color 0.3s ease,
+    transform 0.24s ease;
 }
 
 .popup-chip:hover {
@@ -239,43 +292,12 @@
   border-radius: 0 0 var(--radius-md) 0;
 }
 
-.popup-buttons > :first-child {
+.toolbar-panel-layer--popup > :first-child {
   margin-left: 2px;
 }
 
-.popup-buttons > :last-child {
+.toolbar-panel-layer--popup > :last-child {
   margin-right: 2px;
-}
-
-.ai-chatbot-panel {
-  width: 100%;
-  height: calc(100vh - var(--navbar-height) - 60px);
-  position: absolute;
-  left: 0;
-  bottom: 50px;
-  background: linear-gradient(
-    180deg,
-    var(--color-paper),
-    var(--color-paper-soft)
-  );
-  border: 1px solid var(--border-soft);
-  border-bottom: none;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  opacity: 0;
-  transform: translateY(22px) scaleY(0.8);
-  transform-origin: bottom center;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: 0;
-  transition:
-    opacity 0.22s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s linear 0.28s;
 }
 
 .ai-chatbot-panel-inner {
@@ -288,19 +310,16 @@
   transition: opacity 0.17s ease;
 }
 
-.ai-chatbot-panel.open .ai-chatbot-panel-inner {
+.whiteboard-toolbar.content-chatbot .toolbar-panel-layer--chatbot {
   opacity: 1;
-}
-
-.ai-chatbot-panel.open {
-  opacity: 1;
-  transform: translateY(0) scaleY(1);
   visibility: visible;
   pointer-events: auto;
-  transition:
-    opacity 0.22s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s;
+  transform: translateY(0);
+  transition-delay: 0ms;
+}
+
+.whiteboard-toolbar.content-chatbot .ai-chatbot-panel-inner {
+  opacity: 1;
 }
 
 .ai-chatbot-header {
@@ -420,77 +439,44 @@
   color: var(--color-paper);
 }
 
-.whiteboard-toolbar.transition-popup-chatbot-fade-out .popup-buttons-inner {
+.whiteboard-toolbar.phase-exiting.content-popup .toolbar-panel-layer--popup,
+.whiteboard-toolbar.phase-exiting.content-chatbot
+  .toolbar-panel-layer--chatbot {
   opacity: 0;
   pointer-events: none;
+  transform: translateY(8px);
 }
 
-.whiteboard-toolbar.transition-chatbot-popup-fade-out .ai-chatbot-panel-inner {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.whiteboard-toolbar.transition-popup-chatbot-resize .popup-buttons {
+.whiteboard-toolbar.phase-resizing .toolbar-panel-layer {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transform: translateY(8px);
+  transition-duration: var(--toolbar-exit-ms);
 }
 
-.whiteboard-toolbar.transition-popup-chatbot-resize .ai-chatbot-panel {
+.whiteboard-toolbar.phase-entering.content-popup .toolbar-panel-layer--popup,
+.whiteboard-toolbar.phase-entering.content-chatbot
+  .toolbar-panel-layer--chatbot {
   opacity: 1;
   visibility: visible;
-  pointer-events: none;
-}
-
-.whiteboard-toolbar.transition-popup-chatbot-resize .ai-chatbot-panel.open {
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s;
-}
-
-.whiteboard-toolbar.transition-popup-chatbot-resize .ai-chatbot-panel-inner {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.whiteboard-toolbar.transition-popup-chatbot-fade-in .ai-chatbot-panel {
-  opacity: 1;
-  visibility: visible;
-}
-
-.whiteboard-toolbar.transition-popup-chatbot-fade-in .ai-chatbot-panel-inner {
-  opacity: 1;
   pointer-events: auto;
+  transform: translateY(0);
 }
 
-.whiteboard-toolbar.transition-chatbot-popup-resize .ai-chatbot-panel {
-  opacity: 0;
-  visibility: hidden;
+.whiteboard-toolbar.phase-resizing .toolbar-panel-shell {
   pointer-events: none;
 }
 
-.whiteboard-toolbar.transition-chatbot-popup-resize .popup-buttons {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: none;
-  transform: translateY(0) scaleY(1);
-  transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s;
-}
-
-.whiteboard-toolbar.transition-chatbot-popup-resize .popup-buttons-inner {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.whiteboard-toolbar.transition-chatbot-popup-fade-in .popup-buttons {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0) scaleY(1);
-}
-
-.whiteboard-toolbar.transition-chatbot-popup-fade-in .popup-buttons-inner {
-  opacity: 1;
-  pointer-events: auto;
+@media (prefers-reduced-motion: reduce) {
+  .whiteboard-toolbar,
+  .primary-buttons,
+  .toolbar-panel-shell,
+  .toolbar-panel-layer,
+  .ai-chatbot-panel-inner,
+  .toolbar-btn,
+  .popup-chip {
+    transition-duration: 1ms !important;
+    animation: none !important;
+  }
 }
