@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import "./styles/shared.css";
 import App from "./App";
 
+// Bootstraps the React application into the root DOM node.
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>

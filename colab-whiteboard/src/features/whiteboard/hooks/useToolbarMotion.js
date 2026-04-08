@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+// Valid high-level visual states for the auxiliary toolbar panel.
 const VALID_MODES = new Set(["closed", "popup", "chatbot"]);
 
+// Timing tokens used by the sequential transition phases.
 const DEFAULT_DURATIONS = {
-  exit: 120,
-  resize: 230,
-  enter: 140,
+  exit: 150,
+  resize: 300,
+  enter: 150,
 };
 
 const resolveMode = (mode) => (VALID_MODES.has(mode) ? mode : "closed");
 
+// Centralized motion state machine for toolbar panel transitions.
 export const useToolbarMotion = ({
   initialMode = "closed",
   durations = {},
@@ -42,6 +45,7 @@ export const useToolbarMotion = ({
     phaseRef.current = phase;
   }, [phase]);
 
+  // Clears pending transition timers so latest interaction always wins.
   const clearSequence = useCallback(() => {
     sequenceRef.current.timers.forEach((timerId) => {
       window.clearTimeout(timerId);
@@ -76,6 +80,7 @@ export const useToolbarMotion = ({
       sequenceRef.current.id += 1;
       const currentSequenceId = sequenceRef.current.id;
 
+      // Step 2: resize panel shell to the target mode height.
       const beginResize = () => {
         if (sequenceRef.current.id !== currentSequenceId) {
           return;
@@ -95,6 +100,7 @@ export const useToolbarMotion = ({
             return;
           }
 
+          // Step 3: fade new content in after shell resize completes.
           setPhase("entering");
           setContentMode(nextMode);
 
@@ -115,6 +121,7 @@ export const useToolbarMotion = ({
       const shouldFadeOutCurrentContent =
         currentShellMode !== "closed" && currentShellMode !== nextMode;
 
+      // Step 1: fade old content out when swapping between visible modes.
       if (shouldFadeOutCurrentContent) {
         setPhase("exiting");
 

@@ -4,6 +4,7 @@ import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardC
 import WhiteboardToolbar from "../features/whiteboard/components/WhiteboardToolbar";
 import { useToolbarMotion } from "../features/whiteboard/hooks/useToolbarMotion";
 
+// Tools that require the auxiliary popup panel.
 const POPUP_TOOLS = [
   "brush",
   "highlighter",
@@ -22,6 +23,7 @@ const getPanelIntentMode = (tool, isChatbotOpen) => {
   return POPUP_TOOLS.includes(tool) ? "popup" : "closed";
 };
 
+// Connects whiteboard canvas behavior with toolbar UI and motion state.
 const Whiteboard = () => {
   const { shellMode, contentMode, phase, isTransitioning, requestMode } =
     useToolbarMotion({
@@ -58,10 +60,12 @@ const Whiteboard = () => {
 
   const panelIntentMode = getPanelIntentMode(activeTool, aiChatbotOpen);
 
+  // The motion hook handles transitions; this effect only updates target mode intent.
   useEffect(() => {
     requestMode(panelIntentMode);
   }, [panelIntentMode, requestMode]);
 
+  // Tool selection closes chatbot and switches into popup or primary mode.
   const handleToolClick = (tool) => {
     if (POPUP_TOOLS.includes(tool)) {
       setAiChatbotOpen(false);
@@ -73,11 +77,13 @@ const Whiteboard = () => {
     setActiveTool("select");
   };
 
+  // Chatbot toggles independently and resets active drawing tool to select.
   const handleAiChatbotClick = () => {
     setAiChatbotOpen((current) => !current);
     setActiveTool("select");
   };
 
+  // MUI slider may emit array values; normalize to a single numeric brush size.
   const handleBrushSizeChange = (value) => {
     setBrushSize(Array.isArray(value) ? value[0] : value);
   };

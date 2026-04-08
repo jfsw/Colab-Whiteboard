@@ -14,6 +14,33 @@ import {
 } from "lucide-react";
 import Slider from "@mui/material/Slider";
 
+const TOOL_BUTTONS = [
+  { id: "select", title: "Select", Icon: MousePointer2 },
+  { id: "highlighter", title: "Highlighter", Icon: Highlighter },
+  { id: "brush", title: "Brush", Icon: PencilLine },
+  { id: "shape", title: "Shapes", Icon: Square },
+  { id: "line", title: "Line", Icon: MoveRight },
+  { id: "text", title: "Text", Icon: ALargeSmall },
+  { id: "sticky", title: "Sticky note", Icon: StickyNote },
+  { id: "file", title: "File", Icon: FilePlusCorner },
+];
+
+const SHAPE_OPTIONS = ["rectangle", "ellipse", "triangle", "arrow"];
+const LINE_STYLE_OPTIONS = ["solid", "dashed", "dotted"];
+const LINE_ARROW_OPTIONS = ["none", "start", "end", "both"];
+const TEXT_SIZE_OPTIONS = [14, 18, 24, 32];
+const TEXT_WEIGHT_OPTIONS = ["regular", "bold", "italic"];
+const TEXT_ALIGN_OPTIONS = ["left", "center", "right"];
+const STICKY_SIZE_OPTIONS = ["S", "M", "L"];
+const FILE_ACTIONS = [
+  { label: "Image", title: "Upload image" },
+  { label: "PDF", title: "Upload PDF" },
+  { label: "Link", title: "Attach link" },
+];
+
+const getSliderValue = (value) => (Array.isArray(value) ? value[0] : value);
+
+// Renders primary tool buttons and the animated auxiliary panel (popup/chatbot).
 const WhiteboardToolbar = ({
   toolbarRef,
   auxPanelRef,
@@ -53,304 +80,258 @@ const WhiteboardToolbar = ({
     .filter(Boolean)
     .join(" ");
 
-  const renderPaintControls = (isHighlighter = false) => (
+  const renderColorInput = ({ value, onChange, title, ariaLabel }) => (
+    <label className="popup-color" title={title}>
+      <input
+        type="color"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={ariaLabel}
+      />
+    </label>
+  );
+
+  const renderSliderControl = ({
+    value,
+    onChange,
+    min,
+    max,
+    step,
+    ariaLabel,
+  }) => (
+    <div className="popup-slider">
+      <Slider
+        size="small"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(_, sliderValue) => onChange(getSliderValue(sliderValue))}
+        valueLabelDisplay="auto"
+        aria-label={ariaLabel}
+      />
+    </div>
+  );
+
+  const renderChipGroup = ({
+    options,
+    activeValue,
+    onSelect,
+    getLabel,
+    getTitle,
+  }) => (
+    <div className="popup-group">
+      {options.map((option) => (
+        <button
+          key={String(option)}
+          className={`popup-chip ${activeValue === option ? "active" : ""}`}
+          onClick={() => onSelect(option)}
+          title={getTitle(option)}
+        >
+          {getLabel(option)}
+        </button>
+      ))}
+    </div>
+  );
+
+  // Shared controls for brush/highlighter paint tools.
+  const renderPaintControls = ({ isHighlighter = false } = {}) => (
     <>
       <div className="popup-controls">
-        <label className="popup-color" title="Color">
-          <input
-            type="color"
-            value={brushColor}
-            onChange={(event) => onBrushColorChange(event.target.value)}
-            aria-label={isHighlighter ? "Highlighter color" : "Brush color"}
-          />
-        </label>
-        <div className="popup-slider">
-          <Slider
-            size="small"
-            min={1}
-            max={20}
-            step={1}
-            value={brushSize}
-            onChange={(_, value) => onBrushSizeChange(value)}
-            valueLabelDisplay="auto"
-            aria-label={isHighlighter ? "Highlighter size" : "Brush size"}
-          />
-        </div>
+        {renderColorInput({
+          value: brushColor,
+          onChange: onBrushColorChange,
+          title: "Color",
+          ariaLabel: isHighlighter ? "Highlighter color" : "Brush color",
+        })}
+        {renderSliderControl({
+          value: brushSize,
+          onChange: onBrushSizeChange,
+          min: 1,
+          max: 20,
+          step: 1,
+          ariaLabel: isHighlighter ? "Highlighter size" : "Brush size",
+        })}
       </div>
       {isHighlighter ? (
         <div className="popup-controls popup-controls--compact">
           <span className="popup-label">Opacity</span>
-          <div className="popup-slider">
-            <Slider
-              size="small"
-              min={10}
-              max={100}
-              step={5}
-              value={highlighterOpacity}
-              onChange={(_, value) => setHighlighterOpacity(value)}
-              valueLabelDisplay="auto"
-              aria-label="Highlighter opacity"
-            />
-          </div>
+          {renderSliderControl({
+            value: highlighterOpacity,
+            onChange: setHighlighterOpacity,
+            min: 10,
+            max: 100,
+            step: 5,
+            ariaLabel: "Highlighter opacity",
+          })}
         </div>
       ) : null}
     </>
   );
 
+  const renderBrushControls = () => renderPaintControls();
+
+  const renderHighlighterControls = () =>
+    renderPaintControls({ isHighlighter: true });
+
+  const renderShapeControls = () => (
+    <>
+      {renderChipGroup({
+        options: SHAPE_OPTIONS,
+        activeValue: shapeType,
+        onSelect: setShapeType,
+        getLabel: (shape) => shape.slice(0, 1).toUpperCase(),
+        getTitle: (shape) => shape,
+      })}
+      <div className="popup-controls popup-controls--compact">
+        {renderColorInput({
+          value: brushColor,
+          onChange: onBrushColorChange,
+          title: "Shape color",
+          ariaLabel: "Shape stroke color",
+        })}
+        {renderSliderControl({
+          value: shapeStrokeWidth,
+          onChange: setShapeStrokeWidth,
+          min: 1,
+          max: 12,
+          step: 1,
+          ariaLabel: "Shape stroke width",
+        })}
+      </div>
+    </>
+  );
+
+  const renderLineControls = () => (
+    <>
+      {renderChipGroup({
+        options: LINE_STYLE_OPTIONS,
+        activeValue: lineStyle,
+        onSelect: setLineStyle,
+        getLabel: (style) => style[0].toUpperCase(),
+        getTitle: (style) => style,
+      })}
+      {renderChipGroup({
+        options: LINE_ARROW_OPTIONS,
+        activeValue: lineArrow,
+        onSelect: setLineArrow,
+        getLabel: (arrow) => arrow[0].toUpperCase(),
+        getTitle: (arrow) => arrow,
+      })}
+      <div className="popup-controls popup-controls--compact">
+        {renderColorInput({
+          value: brushColor,
+          onChange: onBrushColorChange,
+          title: "Line color",
+          ariaLabel: "Line color",
+        })}
+        {renderSliderControl({
+          value: lineWidth,
+          onChange: setLineWidth,
+          min: 1,
+          max: 12,
+          step: 1,
+          ariaLabel: "Line width",
+        })}
+      </div>
+    </>
+  );
+
+  const renderTextControls = () => (
+    <>
+      {renderChipGroup({
+        options: TEXT_SIZE_OPTIONS,
+        activeValue: textSize,
+        onSelect: setTextSize,
+        getLabel: (size) => size,
+        getTitle: (size) => `${size}px`,
+      })}
+      {renderChipGroup({
+        options: TEXT_WEIGHT_OPTIONS,
+        activeValue: textWeight,
+        onSelect: setTextWeight,
+        getLabel: (weight) => weight[0].toUpperCase(),
+        getTitle: (weight) => weight,
+      })}
+      {renderChipGroup({
+        options: TEXT_ALIGN_OPTIONS,
+        activeValue: textAlign,
+        onSelect: setTextAlign,
+        getLabel: (align) => align[0].toUpperCase(),
+        getTitle: (align) => align,
+      })}
+      {renderColorInput({
+        value: brushColor,
+        onChange: onBrushColorChange,
+        title: "Text color",
+        ariaLabel: "Text color",
+      })}
+    </>
+  );
+
+  const renderStickyControls = () => (
+    <>
+      {renderColorInput({
+        value: stickyColor,
+        onChange: setStickyColor,
+        title: "Sticky note color",
+        ariaLabel: "Sticky note color",
+      })}
+      {renderChipGroup({
+        options: STICKY_SIZE_OPTIONS,
+        activeValue: stickySize,
+        onSelect: setStickySize,
+        getLabel: (size) => size,
+        getTitle: (size) => `${size} size`,
+      })}
+    </>
+  );
+
+  const renderFileControls = () => (
+    <div className="popup-group">
+      {FILE_ACTIONS.map((action) => (
+        <button key={action.label} className="popup-chip" title={action.title}>
+          {action.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const popupRenderers = {
+    highlighter: renderHighlighterControls,
+    brush: renderBrushControls,
+    shape: renderShapeControls,
+    line: renderLineControls,
+    text: renderTextControls,
+    sticky: renderStickyControls,
+    file: renderFileControls,
+  };
+
   const renderPopupContent = () => {
-    switch (activeTool) {
-      case "highlighter":
-        return renderPaintControls(true);
-      case "brush":
-        return renderPaintControls(false);
-      case "shape":
-        return (
-          <>
-            <div className="popup-group">
-              {["rectangle", "ellipse", "triangle", "arrow"].map((shape) => (
-                <button
-                  key={shape}
-                  className={`popup-chip ${shapeType === shape ? "active" : ""}`}
-                  onClick={() => setShapeType(shape)}
-                  title={shape}
-                >
-                  {shape.slice(0, 1).toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <div className="popup-controls popup-controls--compact">
-              <label className="popup-color" title="Shape color">
-                <input
-                  type="color"
-                  value={brushColor}
-                  onChange={(event) => onBrushColorChange(event.target.value)}
-                  aria-label="Shape stroke color"
-                />
-              </label>
-              <div className="popup-slider">
-                <Slider
-                  size="small"
-                  min={1}
-                  max={12}
-                  step={1}
-                  value={shapeStrokeWidth}
-                  onChange={(_, value) => setShapeStrokeWidth(value)}
-                  valueLabelDisplay="auto"
-                  aria-label="Shape stroke width"
-                />
-              </div>
-            </div>
-          </>
-        );
-      case "line":
-        return (
-          <>
-            <div className="popup-group">
-              {["solid", "dashed", "dotted"].map((style) => (
-                <button
-                  key={style}
-                  className={`popup-chip ${lineStyle === style ? "active" : ""}`}
-                  onClick={() => setLineStyle(style)}
-                  title={style}
-                >
-                  {style[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <div className="popup-group">
-              {["none", "start", "end", "both"].map((arrow) => (
-                <button
-                  key={arrow}
-                  className={`popup-chip ${lineArrow === arrow ? "active" : ""}`}
-                  onClick={() => setLineArrow(arrow)}
-                  title={arrow}
-                >
-                  {arrow[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <div className="popup-controls popup-controls--compact">
-              <label className="popup-color" title="Line color">
-                <input
-                  type="color"
-                  value={brushColor}
-                  onChange={(event) => onBrushColorChange(event.target.value)}
-                  aria-label="Line color"
-                />
-              </label>
-              <div className="popup-slider">
-                <Slider
-                  size="small"
-                  min={1}
-                  max={12}
-                  step={1}
-                  value={lineWidth}
-                  onChange={(_, value) => setLineWidth(value)}
-                  valueLabelDisplay="auto"
-                  aria-label="Line width"
-                />
-              </div>
-            </div>
-          </>
-        );
-      case "text":
-        return (
-          <>
-            <div className="popup-group">
-              {[14, 18, 24, 32].map((size) => (
-                <button
-                  key={size}
-                  className={`popup-chip ${textSize === size ? "active" : ""}`}
-                  onClick={() => setTextSize(size)}
-                  title={`${size}px`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-            <div className="popup-group">
-              {["regular", "bold", "italic"].map((weight) => (
-                <button
-                  key={weight}
-                  className={`popup-chip ${textWeight === weight ? "active" : ""}`}
-                  onClick={() => setTextWeight(weight)}
-                  title={weight}
-                >
-                  {weight[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <div className="popup-group">
-              {["left", "center", "right"].map((align) => (
-                <button
-                  key={align}
-                  className={`popup-chip ${textAlign === align ? "active" : ""}`}
-                  onClick={() => setTextAlign(align)}
-                  title={align}
-                >
-                  {align[0].toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <label className="popup-color" title="Text color">
-              <input
-                type="color"
-                value={brushColor}
-                onChange={(event) => onBrushColorChange(event.target.value)}
-                aria-label="Text color"
-              />
-            </label>
-          </>
-        );
-      case "sticky":
-        return (
-          <>
-            <label className="popup-color" title="Sticky note color">
-              <input
-                type="color"
-                value={stickyColor}
-                onChange={(event) => setStickyColor(event.target.value)}
-                aria-label="Sticky note color"
-              />
-            </label>
-            <div className="popup-group">
-              {["S", "M", "L"].map((size) => (
-                <button
-                  key={size}
-                  className={`popup-chip ${stickySize === size ? "active" : ""}`}
-                  onClick={() => setStickySize(size)}
-                  title={`${size} size`}
-                >
-                  {size}
-                </button>
-              ))}
-            </div>
-          </>
-        );
-      case "file":
-        return (
-          <div className="popup-group">
-            {[
-              { label: "Image", title: "Upload image" },
-              { label: "PDF", title: "Upload PDF" },
-              { label: "Link", title: "Attach link" },
-            ].map((action) => (
-              <button
-                key={action.label}
-                className="popup-chip"
-                title={action.title}
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        );
-      default:
-        return null;
-    }
+    const renderForTool = popupRenderers[activeTool];
+    return renderForTool ? renderForTool() : null;
   };
 
   return (
     <div ref={toolbarRef} className={toolbarClassName}>
       <div className="primary-buttons">
-        <button
-          onClick={() => onToolClick("select")}
-          className={`toolbar-btn ${
-            activeTool === "select" && !isChatbotActive ? "active" : ""
-          }`}
-          title="Select"
-        >
-          <MousePointer2 size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("highlighter")}
-          className={`toolbar-btn ${activeTool === "highlighter" ? "active" : ""}`}
-          title="Highlighter"
-        >
-          <Highlighter size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("brush")}
-          className={`toolbar-btn ${activeTool === "brush" ? "active" : ""}`}
-          title="Brush"
-        >
-          <PencilLine size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("shape")}
-          className={`toolbar-btn ${activeTool === "shape" ? "active" : ""}`}
-          title="Shapes"
-        >
-          <Square size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("line")}
-          className={`toolbar-btn ${activeTool === "line" ? "active" : ""}`}
-          title="Line"
-        >
-          <MoveRight size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("text")}
-          className={`toolbar-btn ${activeTool === "text" ? "active" : ""}`}
-          title="Text"
-        >
-          <ALargeSmall size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("sticky")}
-          className={`toolbar-btn ${activeTool === "sticky" ? "active" : ""}`}
-          title="Sticky note"
-        >
-          <StickyNote size={24} />
-        </button>
-        <button
-          onClick={() => onToolClick("file")}
-          className={`toolbar-btn ${activeTool === "file" ? "active" : ""}`}
-          title="File"
-        >
-          <FilePlusCorner size={24} />
-        </button>
+        {TOOL_BUTTONS.map(({ id, title, Icon }) => {
+          const isActive =
+            id === "select"
+              ? activeTool === "select" && !isChatbotActive
+              : activeTool === id;
+
+          return (
+            <button
+              key={id}
+              onClick={() => onToolClick(id)}
+              className={`toolbar-btn ${isActive ? "active" : ""}`}
+              title={title}
+            >
+              <Icon size={24} />
+            </button>
+          );
+        })}
         <button
           onClick={onAiChatbotClick}
           className={`toolbar-btn toolbar-btn--ai ${isChatbotActive ? "active" : ""}`}

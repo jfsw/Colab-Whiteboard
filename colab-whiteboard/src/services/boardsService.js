@@ -1,5 +1,6 @@
 import { request } from "./httpClient";
 
+// Typed wrapper for board-related backend endpoints.
 export const boardsService = {
   list: () => request("/boards"),
   getById: (boardId) => request(`/boards/${boardId}`),

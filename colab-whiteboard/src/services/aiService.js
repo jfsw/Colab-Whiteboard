@@ -1,5 +1,6 @@
 import { request } from "./httpClient";
 
+// Wrapper for AI-assisted whiteboard endpoints.
 export const aiService = {
   suggestActions: (payload) =>
     request("/ai/suggestions", {

@@ -1,6 +1,7 @@
-import React from 'react';
-import '../styles/Home.css';
+import React from "react";
+import "../styles/Home.css";
 
+// Marketing-style landing page content.
 const Home = () => {
   return (
     <div className="home-container">
@@ -9,7 +10,7 @@ const Home = () => {
         <p>Collaborate in real-time on digital whiteboards with your team</p>
         <button className="cta-button">Get Started</button>
       </div>
-      
+
       <section className="features-section">
         <h2>Features</h2>
         <div className="features-grid">

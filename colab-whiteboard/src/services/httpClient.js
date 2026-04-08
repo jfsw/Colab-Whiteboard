@@ -2,6 +2,7 @@ const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
 };
 
+// Resolves API paths against optional REACT_APP_API_URL for environment-based endpoints.
 const buildUrl = (path) => {
   if (!path) {
     return "";
@@ -15,6 +16,7 @@ const buildUrl = (path) => {
   return new URL(path, baseUrl).toString();
 };
 
+// Shared fetch wrapper with JSON defaults and consistent error handling.
 export const request = async (path, options = {}) => {
   const response = await fetch(buildUrl(path), {
     ...options,

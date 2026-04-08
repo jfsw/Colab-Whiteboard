@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createInsetRoundedRectPath,
   createWhiteboardClipPath,
-} from "../utils/createWhiteboardClipPath";
+} from "../../utils/createBorderClipPath.js";
 
+// Owns canvas drawing state plus dynamic clipping path synced with toolbar motion.
 export const useWhiteboardCanvas = ({
   visualPanelMode = "closed",
   panelShellMode = "closed",
@@ -33,6 +34,7 @@ export const useWhiteboardCanvas = ({
   ];
   const showPopup = popupTools.includes(activeTool);
 
+  // Rebuilds canvas dimensions and clipping path whenever layout/motion changes.
   const setupCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -61,6 +63,7 @@ export const useWhiteboardCanvas = ({
       panelShellMode === "closed" &&
       panelPhase === "resizing";
 
+    // During popup mode (or chatbot close-resize), follow live panel height.
     const auxPanelHeight = auxPanelRect?.height ?? 0;
     const panelFollowHeight =
       isPopupVisible || isChatbotClosing ? auxPanelHeight : 0;
@@ -95,6 +98,7 @@ export const useWhiteboardCanvas = ({
     ctx.lineWidth = brushSize;
   }, [brushColor, brushSize]);
 
+  // Watches container/toolbar/panel size changes to keep clip path in sync.
   useEffect(() => {
     setupCanvas();
 
@@ -149,6 +153,7 @@ export const useWhiteboardCanvas = ({
     };
   }, []);
 
+  // Starts a new freehand stroke at the pointer location.
   const startDrawing = useCallback(
     (event) => {
       const ctx = contextRef.current;
@@ -164,6 +169,7 @@ export const useWhiteboardCanvas = ({
     [activeTool, brushColor, brushSize, getMousePos],
   );
 
+  // Extends the active stroke while pointer moves.
   const draw = useCallback(
     (event) => {
       if (!isDrawing) return;
@@ -178,6 +184,7 @@ export const useWhiteboardCanvas = ({
     [getMousePos, isDrawing],
   );
 
+  // Closes the current path and ends draw mode.
   const stopDrawing = useCallback(() => {
     const ctx = contextRef.current;
     if (!ctx) return;
