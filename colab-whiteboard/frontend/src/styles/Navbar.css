@@ -10,7 +10,6 @@
     rgba(11, 11, 11, 0.98),
     rgba(11, 11, 11, 0.94)
   );
-  border-bottom: 1px solid #2b2b2b;
   box-shadow: none;
 
   backdrop-filter: blur(16px);

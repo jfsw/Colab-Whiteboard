@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createInsetRoundedRectPath,
   createWhiteboardClipPath,
-} from "../../utils/createBorderClipPath.js";
+} from "../../../shared/geometry/createBorderClipPath.js";
 
 // Owns canvas drawing state plus dynamic clipping path synced with toolbar motion.
 export const useWhiteboardCanvas = ({
