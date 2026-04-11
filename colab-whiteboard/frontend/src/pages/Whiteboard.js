@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import "../styles/Whiteboard.css";
 import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardCanvas";
-import WhiteboardToolbar from "../features/whiteboard/components/WhiteboardToolbar";
+import { WhiteboardToolbar } from "../features/whiteboard/components";
 import { useToolbarMotion } from "../features/whiteboard/hooks/useToolbarMotion";
 
 // Tools that require the auxiliary popup panel.
@@ -41,17 +41,28 @@ const Whiteboard = () => {
     toolbarRef,
     auxPanelRef,
     pathString,
+    isPanning,
+    isMovingSelection,
+    isResizingSelection,
     brushColor,
     brushSize,
     activeTool,
     aiChatbotOpen,
+    toolOptions,
+    canUndo,
+    canRedo,
     setBrushColor,
     setBrushSize,
     setActiveTool,
     setAiChatbotOpen,
+    updateToolOption,
     startDrawing,
     draw,
     stopDrawing,
+    handleCanvasDoubleClick,
+    handleWheel,
+    undo,
+    redo,
   } = useWhiteboardCanvas({
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
@@ -106,10 +117,22 @@ const Whiteboard = () => {
         <canvas
           ref={canvasRef}
           className="whiteboard-canvas"
+          style={{
+            cursor:
+              activeTool === "select"
+                ? isPanning || isMovingSelection
+                  ? "grabbing"
+                  : isResizingSelection
+                    ? "nwse-resize"
+                    : "grab"
+                : "crosshair",
+          }}
           onMouseDown={startDrawing}
           onMouseMove={draw}
           onMouseUp={stopDrawing}
           onMouseLeave={stopDrawing}
+          onDoubleClick={handleCanvasDoubleClick}
+          onWheel={handleWheel}
         />
       </div>
 
@@ -128,6 +151,12 @@ const Whiteboard = () => {
         onBrushColorChange={setBrushColor}
         onBrushSizeChange={handleBrushSizeChange}
         onAiChatbotClick={handleAiChatbotClick}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={undo}
+        onRedo={redo}
+        toolOptions={toolOptions}
+        onToolOptionChange={updateToolOption}
       />
     </div>
   );

@@ -244,6 +244,15 @@
   }
 }
 
+.toolbar-btn:disabled {
+  cursor: not-allowed;
+}
+
+.toolbar-btn:disabled svg {
+  transform: none;
+  opacity: 0.4;
+}
+
 .popup-chip {
   background-color: var(--color-paper);
   border: 1px solid var(--border-soft);

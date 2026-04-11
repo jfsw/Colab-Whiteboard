@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Bot,
   MousePointer2,
@@ -56,18 +56,27 @@ const WhiteboardToolbar = ({
   onBrushColorChange,
   onBrushSizeChange,
   onAiChatbotClick,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  toolOptions,
+  onToolOptionChange,
 }) => {
-  const [highlighterOpacity, setHighlighterOpacity] = useState(45);
-  const [shapeType, setShapeType] = useState("rectangle");
-  const [shapeStrokeWidth, setShapeStrokeWidth] = useState(2);
-  const [lineStyle, setLineStyle] = useState("solid");
-  const [lineArrow, setLineArrow] = useState("none");
-  const [lineWidth, setLineWidth] = useState(2);
-  const [textSize, setTextSize] = useState(18);
-  const [textWeight, setTextWeight] = useState("regular");
-  const [textAlign, setTextAlign] = useState("left");
-  const [stickyColor, setStickyColor] = useState("#ffd966");
-  const [stickySize, setStickySize] = useState("M");
+  const {
+    highlighterOpacity,
+    shapeType,
+    shapeStrokeWidth,
+    lineStyle,
+    lineArrow,
+    lineWidth,
+    textSize,
+    textWeight,
+    textAlign,
+    stickyColor,
+    stickySize,
+    fileAction,
+  } = toolOptions;
   const isPanelOpen = panelShellMode !== "closed";
   const toolbarClassName = [
     "whiteboard-toolbar",
@@ -158,7 +167,8 @@ const WhiteboardToolbar = ({
           <span className="popup-label">Opacity</span>
           {renderSliderControl({
             value: highlighterOpacity,
-            onChange: setHighlighterOpacity,
+            onChange: (value) =>
+              onToolOptionChange("highlighterOpacity", value),
             min: 10,
             max: 100,
             step: 5,
@@ -179,7 +189,7 @@ const WhiteboardToolbar = ({
       {renderChipGroup({
         options: SHAPE_OPTIONS,
         activeValue: shapeType,
-        onSelect: setShapeType,
+        onSelect: (value) => onToolOptionChange("shapeType", value),
         getLabel: (shape) => shape.slice(0, 1).toUpperCase(),
         getTitle: (shape) => shape,
       })}
@@ -192,7 +202,7 @@ const WhiteboardToolbar = ({
         })}
         {renderSliderControl({
           value: shapeStrokeWidth,
-          onChange: setShapeStrokeWidth,
+          onChange: (value) => onToolOptionChange("shapeStrokeWidth", value),
           min: 1,
           max: 12,
           step: 1,
@@ -207,14 +217,14 @@ const WhiteboardToolbar = ({
       {renderChipGroup({
         options: LINE_STYLE_OPTIONS,
         activeValue: lineStyle,
-        onSelect: setLineStyle,
+        onSelect: (value) => onToolOptionChange("lineStyle", value),
         getLabel: (style) => style[0].toUpperCase(),
         getTitle: (style) => style,
       })}
       {renderChipGroup({
         options: LINE_ARROW_OPTIONS,
         activeValue: lineArrow,
-        onSelect: setLineArrow,
+        onSelect: (value) => onToolOptionChange("lineArrow", value),
         getLabel: (arrow) => arrow[0].toUpperCase(),
         getTitle: (arrow) => arrow,
       })}
@@ -227,7 +237,7 @@ const WhiteboardToolbar = ({
         })}
         {renderSliderControl({
           value: lineWidth,
-          onChange: setLineWidth,
+          onChange: (value) => onToolOptionChange("lineWidth", value),
           min: 1,
           max: 12,
           step: 1,
@@ -242,21 +252,21 @@ const WhiteboardToolbar = ({
       {renderChipGroup({
         options: TEXT_SIZE_OPTIONS,
         activeValue: textSize,
-        onSelect: setTextSize,
+        onSelect: (value) => onToolOptionChange("textSize", value),
         getLabel: (size) => size,
         getTitle: (size) => `${size}px`,
       })}
       {renderChipGroup({
         options: TEXT_WEIGHT_OPTIONS,
         activeValue: textWeight,
-        onSelect: setTextWeight,
+        onSelect: (value) => onToolOptionChange("textWeight", value),
         getLabel: (weight) => weight[0].toUpperCase(),
         getTitle: (weight) => weight,
       })}
       {renderChipGroup({
         options: TEXT_ALIGN_OPTIONS,
         activeValue: textAlign,
-        onSelect: setTextAlign,
+        onSelect: (value) => onToolOptionChange("textAlign", value),
         getLabel: (align) => align[0].toUpperCase(),
         getTitle: (align) => align,
       })}
@@ -273,14 +283,14 @@ const WhiteboardToolbar = ({
     <>
       {renderColorInput({
         value: stickyColor,
-        onChange: setStickyColor,
+        onChange: (value) => onToolOptionChange("stickyColor", value),
         title: "Sticky note color",
         ariaLabel: "Sticky note color",
       })}
       {renderChipGroup({
         options: STICKY_SIZE_OPTIONS,
         activeValue: stickySize,
-        onSelect: setStickySize,
+        onSelect: (value) => onToolOptionChange("stickySize", value),
         getLabel: (size) => size,
         getTitle: (size) => `${size} size`,
       })}
@@ -290,7 +300,12 @@ const WhiteboardToolbar = ({
   const renderFileControls = () => (
     <div className="popup-group">
       {FILE_ACTIONS.map((action) => (
-        <button key={action.label} className="popup-chip" title={action.title}>
+        <button
+          key={action.label}
+          className={`popup-chip ${fileAction === action.label ? "active" : ""}`}
+          title={action.title}
+          onClick={() => onToolOptionChange("fileAction", action.label)}
+        >
           {action.label}
         </button>
       ))}
@@ -339,10 +354,20 @@ const WhiteboardToolbar = ({
         >
           <Bot size={24} />
         </button>
-        <button className="toolbar-btn" title="Undo">
+        <button
+          className="toolbar-btn"
+          title="Undo"
+          onClick={onUndo}
+          disabled={!canUndo}
+        >
           <Undo size={24} />
         </button>
-        <button className="toolbar-btn" title="Redo">
+        <button
+          className="toolbar-btn"
+          title="Redo"
+          onClick={onRedo}
+          disabled={!canRedo}
+        >
           <Redo size={24} />
         </button>
       </div>
