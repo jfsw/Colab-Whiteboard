@@ -42,7 +42,7 @@
   width: var(--toolbar-width);
   position: absolute;
   bottom: 5px;
-  left: 5px;
+  left: 4px;
   background-color: var(--color-paper);
   border-radius: var(--radius-md);
   display: flex;
@@ -60,11 +60,14 @@
   display: flex;
   position: relative;
   z-index: 2;
+  overflow: hidden;
+  border-radius: var(--radius-md);
   border-top: 1px solid transparent;
   transition: border-top-color 0.24s ease;
 }
 
 .whiteboard-toolbar.open .primary-buttons {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
   border-top-color: var(--border-soft);
 }
 
