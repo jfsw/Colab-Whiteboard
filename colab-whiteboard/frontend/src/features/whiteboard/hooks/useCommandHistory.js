@@ -13,12 +13,14 @@ export const useCommandHistory = () => {
     setVersion((current) => current + 1);
   };
 
+  // Push a new command entry and clear the redo stack since the future timeline has changed.
   const push = useCallback((entry) => {
     undoStackRef.current = [...undoStackRef.current, entry];
     redoStackRef.current = [];
     bumpVersion();
   }, []);
 
+  // Pop the most recent command entry from the undo stack and push it onto the redo stack.
   const popUndo = useCallback(() => {
     if (!undoStackRef.current.length) {
       return null;
@@ -31,6 +33,7 @@ export const useCommandHistory = () => {
     return poppedEntry;
   }, []);
 
+  // Same but redo
   const popRedo = useCallback(() => {
     if (!redoStackRef.current.length) {
       return null;

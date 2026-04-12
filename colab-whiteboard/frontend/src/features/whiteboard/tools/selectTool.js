@@ -18,6 +18,7 @@ export const updateMarqueeDraft = (draft, point) => ({
 export const resolveMarqueeSelection = (documentState, marqueeDraft) => {
   const marqueeRect = normalizeRect(marqueeDraft.start, marqueeDraft.end);
 
+  // Treat tiny drags as clicks to avoid accidental marquee selections.
   if (marqueeRect.width < 2 && marqueeRect.height < 2) {
     return [];
   }

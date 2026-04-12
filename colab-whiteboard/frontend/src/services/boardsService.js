@@ -1,21 +1,23 @@
 import { request } from "./httpClient";
 
+const BOARDS_BASE = "/api/boards";
+
 // Typed wrapper for board-related backend endpoints.
 export const boardsService = {
-  list: () => request("/boards"),
-  getById: (boardId) => request(`/boards/${boardId}`),
+  list: () => request(BOARDS_BASE),
+  getById: (boardId) => request(`${BOARDS_BASE}/${boardId}`),
   create: (payload) =>
-    request("/boards", {
+    request(BOARDS_BASE, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   update: (boardId, payload) =>
-    request(`/boards/${boardId}`, {
+    request(`${BOARDS_BASE}/${boardId}`, {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
   remove: (boardId) =>
-    request(`/boards/${boardId}`, {
+    request(`${BOARDS_BASE}/${boardId}`, {
       method: "DELETE",
     }),
 };

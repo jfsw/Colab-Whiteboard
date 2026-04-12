@@ -124,7 +124,7 @@ const Whiteboard = () => {
                   ? "grabbing"
                   : isResizingSelection
                     ? "nwse-resize"
-                    : "grab"
+                    : "auto"
                 : "crosshair",
           }}
           onMouseDown={startDrawing}

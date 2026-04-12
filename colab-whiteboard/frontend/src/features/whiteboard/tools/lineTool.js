@@ -27,5 +27,6 @@ export const updateLineDraft = (draft, point) => ({
 
 export const finalizeLineEntity = (draft) => {
   const length = Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1);
+  // Ignore click-only interactions that do not create a visible line segment.
   return length > 2 ? draft : null;
 };

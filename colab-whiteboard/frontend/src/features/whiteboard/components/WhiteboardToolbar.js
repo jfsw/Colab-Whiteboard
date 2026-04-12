@@ -88,7 +88,7 @@ const WhiteboardToolbar = ({
   ]
     .filter(Boolean)
     .join(" ");
-
+  // renders color input (change to custom later)
   const renderColorInput = ({ value, onChange, title, ariaLabel }) => (
     <label className="popup-color" title={title}>
       <input
@@ -100,6 +100,7 @@ const WhiteboardToolbar = ({
     </label>
   );
 
+  // slider control
   const renderSliderControl = ({
     value,
     onChange,
@@ -122,6 +123,7 @@ const WhiteboardToolbar = ({
     </div>
   );
 
+  // renders a group of chip buttons for selecting among discrete options (e.g. shape types, line styles)
   const renderChipGroup = ({
     options,
     activeValue,

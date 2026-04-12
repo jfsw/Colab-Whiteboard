@@ -23,6 +23,7 @@ export const updateShapeDraft = (draft, point) => ({
 
 export const finalizeShapeEntity = (draft) => {
   const rect = normalizeRect(draft.start, draft.end);
+  // Ignore near-zero drags that should not produce a persisted shape.
   if (rect.width < 2 && rect.height < 2) {
     return null;
   }

@@ -19,6 +19,7 @@ export const rectIntersectsRect = (a, b) =>
   a.y <= b.y + b.height &&
   a.y + a.height >= b.y;
 
+// Used by stroke/line hit-testing to allow near-click selection with tolerance.
 const distanceToSegment = (point, start, end) => {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
@@ -143,6 +144,7 @@ export const hitEntity = (entity, point, tolerance = 8) => {
 };
 
 export const hitTopEntityId = (documentState, point) => {
+  // Iterate from end so visual top-most entities are selected first.
   for (
     let orderIndex = documentState.order.length - 1;
     orderIndex >= 0;

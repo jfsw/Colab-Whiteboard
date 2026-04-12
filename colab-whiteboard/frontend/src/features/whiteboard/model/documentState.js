@@ -1,5 +1,6 @@
 const clonePoint = (point) => ({ x: point.x, y: point.y });
 
+// Strokes contain nested point arrays, so we deep-clone those explicitly.
 const cloneEntity = (entity) => {
   if (!entity) {
     return entity;
@@ -16,11 +17,13 @@ const cloneEntity = (entity) => {
   }
 };
 
+// creates a new document state with no entities
 export const createEmptyDocumentState = () => ({
   entitiesById: {},
   order: [],
 });
 
+// clones the entire document state, including all entities and their properties (no mutations allowed)
 export const cloneDocumentState = (documentState) => ({
   entitiesById: Object.fromEntries(
     Object.entries(documentState.entitiesById).map(([id, entity]) => [
@@ -31,6 +34,7 @@ export const cloneDocumentState = (documentState) => ({
   order: [...documentState.order],
 });
 
+// adds entity to the document state, returning a new state with the entity included in the entitiesById map and its ID appended to the order array
 export const addEntity = (documentState, entity) => ({
   entitiesById: {
     ...documentState.entitiesById,
@@ -39,6 +43,7 @@ export const addEntity = (documentState, entity) => ({
   order: [...documentState.order, entity.id],
 });
 
+// removes entities from the document state by their IDs, returning a new state with those entities removed from the entitiesById map and their IDs filtered out of the order array
 export const removeEntities = (documentState, ids) => {
   const idSet = new Set(ids);
   const nextEntitiesById = { ...documentState.entitiesById };
@@ -53,6 +58,7 @@ export const removeEntities = (documentState, ids) => {
   };
 };
 
+// moves entit to a new position by translating its coordinates by dx and dy, returning a new document state with the updated entity
 export const translateEntities = (documentState, ids, dx, dy) => {
   if ((!dx && !dy) || !ids.length) {
     return documentState;
@@ -67,6 +73,7 @@ export const translateEntities = (documentState, ids, dx, dy) => {
       return;
     }
 
+    // Entity kinds store their position differently, so translation is kind-specific.
     switch (entity.kind) {
       case "stroke":
         nextEntitiesById[id] = {
@@ -181,6 +188,7 @@ export const resizeEntity = (documentState, entityId, nextBounds) => {
       const scaleX = normalizedBounds.width / currentWidth;
       const scaleY = normalizedBounds.height / currentHeight;
 
+      // Resize freehand strokes by scaling each point from the original stroke bounds.
       nextEntitiesById[entityId] = {
         ...entity,
         points: entity.points.map((point) => ({
