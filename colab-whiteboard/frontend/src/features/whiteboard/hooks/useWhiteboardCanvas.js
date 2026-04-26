@@ -36,6 +36,7 @@ export const useWhiteboardCanvas = ({
   visualPanelMode = "closed",
   panelShellMode = "closed",
   panelPhase = "idle",
+  onDocumentChange = () => {},
 } = {}) => {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
@@ -160,6 +161,22 @@ export const useWhiteboardCanvas = ({
     renderScene();
   }, [renderScene]);
 
+  const replaceDocumentState = useCallback(
+    (nextDocumentState) => {
+      documentRef.current = cloneDocumentState(nextDocumentState);
+      selectionRef.current = [];
+      draftRef.current = null;
+      marqueeRef.current = null;
+      panRef.current = null;
+      moveSelectionRef.current = null;
+      resizeRef.current = null;
+      setSelectedEntityIds([]);
+      history.reset();
+      scheduleRender();
+    },
+    [history, scheduleRender],
+  );
+
   const commitDocument = useCallback(
     (
       nextDocument,
@@ -172,9 +189,10 @@ export const useWhiteboardCanvas = ({
         before: beforeSnapshot,
         after: afterSnapshot,
       });
+      onDocumentChange(afterSnapshot);
       scheduleRender();
     },
-    [history, scheduleRender],
+    [history, onDocumentChange, scheduleRender],
   );
 
   const undo = useCallback(() => {
@@ -186,8 +204,9 @@ export const useWhiteboardCanvas = ({
     documentRef.current = cloneDocumentState(entry.before);
     selectionRef.current = [];
     setSelectedEntityIds([]);
+    onDocumentChange(documentRef.current);
     scheduleRender();
-  }, [history, scheduleRender]);
+  }, [history, onDocumentChange, scheduleRender]);
 
   const redo = useCallback(() => {
     const entry = history.popRedo();
@@ -198,8 +217,9 @@ export const useWhiteboardCanvas = ({
     documentRef.current = cloneDocumentState(entry.after);
     selectionRef.current = [];
     setSelectedEntityIds([]);
+    onDocumentChange(documentRef.current);
     scheduleRender();
-  }, [history, scheduleRender]);
+  }, [history, onDocumentChange, scheduleRender]);
 
   const zoomToScreenPoint = useCallback(
     (screenPoint, zoomFactor) => {
@@ -239,7 +259,6 @@ export const useWhiteboardCanvas = ({
     const canvas = canvasRef.current;
     const container = containerRef.current;
     const toolbar = toolbarRef.current;
-    const auxPanel = auxPanelRef.current;
 
     if (!canvas || !container) {
       return;
@@ -247,7 +266,6 @@ export const useWhiteboardCanvas = ({
 
     const rect = container.getBoundingClientRect();
     const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
-    const auxPanelRect = auxPanel ? auxPanel.getBoundingClientRect() : null;
 
     canvas.width = rect.width;
     canvas.height = rect.height;
@@ -257,16 +275,12 @@ export const useWhiteboardCanvas = ({
       return;
     }
 
-    const isPopupVisible = visualPanelMode === "popup";
     const isChatbotVisible = visualPanelMode === "chatbot";
     const isChatbotClosing =
       isChatbotVisible &&
       panelShellMode === "closed" &&
       panelPhase === "resizing";
 
-    const auxPanelHeight = auxPanelRect?.height ?? 0;
-    const panelFollowHeight =
-      isPopupVisible || isChatbotClosing ? auxPanelHeight : 0;
     const toolbarWidth = toolbarRect?.width ?? 0;
 
     // Recompute clip geometry whenever chrome layout changes to keep interactions aligned.
@@ -281,7 +295,7 @@ export const useWhiteboardCanvas = ({
             width: rect.width,
             height: rect.height,
             toolbarWidth,
-            toolbarHeight: (toolbarRect?.height ?? 0) + panelFollowHeight,
+            toolbarHeight: toolbarRect?.height ?? 0,
           });
 
     clipPathRef.current = new Path2D(path);
@@ -295,11 +309,9 @@ export const useWhiteboardCanvas = ({
   useEffect(() => {
     setupCanvas();
 
-    const observedNodes = [
-      containerRef.current,
-      toolbarRef.current,
-      auxPanelRef.current,
-    ].filter(Boolean);
+    const observedNodes = [containerRef.current, toolbarRef.current].filter(
+      Boolean,
+    );
 
     const resizeObserver = new ResizeObserver(() => {
       setupCanvas();
@@ -410,5 +422,6 @@ export const useWhiteboardCanvas = ({
     undo,
     redo,
     clearDraftInteraction,
+    replaceDocumentState,
   };
 };

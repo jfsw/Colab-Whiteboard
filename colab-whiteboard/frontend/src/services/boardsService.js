@@ -1,23 +1,25 @@
 import { request } from "./httpClient";
 
-const BOARDS_BASE = "/api/boards";
-
-// Typed wrapper for board-related backend endpoints.
+// Thin API wrapper for board metadata and saved whiteboard content.
 export const boardsService = {
-  list: () => request(BOARDS_BASE),
-  getById: (boardId) => request(`${BOARDS_BASE}/${boardId}`),
-  create: (payload) =>
-    request(BOARDS_BASE, {
+  list: async () => request("/api/boards"),
+
+  getById: async (boardId) => request(`/api/boards/${encodeURIComponent(boardId)}`),
+
+  create: async (payload = {}) =>
+    request("/api/boards", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  update: (boardId, payload) =>
-    request(`${BOARDS_BASE}/${boardId}`, {
+
+  update: async (boardId, payload = {}) =>
+    request(`/api/boards/${encodeURIComponent(boardId)}`, {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
-  remove: (boardId) =>
-    request(`${BOARDS_BASE}/${boardId}`, {
+
+  remove: async (boardId) =>
+    request(`/api/boards/${encodeURIComponent(boardId)}`, {
       method: "DELETE",
     }),
 };

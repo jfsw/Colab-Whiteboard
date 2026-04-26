@@ -1,13 +1,85 @@
 import cors from "cors";
 import express from "express";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { boards } from "./mock/boards.js";
 
 const app = express();
 const port = process.env.PORT || 4000;
 
-// Clone seed data so local mutations do not modify imported mock fixtures.
-const boardStore = boards.map((board) => ({ ...board }));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const dataDirectory = path.resolve(__dirname, "../data");
+const boardStoreFilePath = path.join(dataDirectory, "boards.json");
+
+const createEmptyDocumentState = () => ({
+  entitiesById: {},
+  order: [],
+});
+
+const createEmptyContent = () => ({
+  documentState: createEmptyDocumentState(),
+});
+
+const normalizeContent = (content) => {
+  if (!content || typeof content !== "object") {
+    return createEmptyContent();
+  }
+
+  const documentState = content.documentState;
+  if (!documentState || typeof documentState !== "object") {
+    return createEmptyContent();
+  }
+
+  return {
+    documentState: {
+      entitiesById:
+        documentState.entitiesById && typeof documentState.entitiesById === "object"
+          ? documentState.entitiesById
+          : {},
+      order: Array.isArray(documentState.order)
+        ? documentState.order.filter((id) => typeof id === "string")
+        : [],
+    },
+  };
+};
+
+const normalizeBoard = (board) => ({
+  ...board,
+  content: normalizeContent(board?.content),
+});
+
+const normalizeBoardStore = (items) =>
+  Array.isArray(items) ? items.map((board) => normalizeBoard(board)) : [];
+
+const persistBoardStore = async (boardStore) => {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeFile(boardStoreFilePath, `${JSON.stringify(boardStore, null, 2)}\n`);
+};
+
+const loadBoardStore = async () => {
+  try {
+    const rawFile = await readFile(boardStoreFilePath, "utf8");
+    const parsed = JSON.parse(rawFile);
+    const normalized = normalizeBoardStore(parsed);
+
+    if (normalized.length) {
+      return normalized;
+    }
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") {
+      console.warn("Falling back to seed boards:", error?.message || error);
+    }
+  }
+
+  const seededBoards = normalizeBoardStore(boards.map((board) => ({ ...board })));
+  await persistBoardStore(seededBoards);
+  return seededBoards;
+};
+
+const boardStore = await loadBoardStore();
 
 // Generate unique IDs for new boards by incrementing the highest existing
 let nextBoardNumericId =
@@ -50,7 +122,7 @@ app.get("/api/boards/:id", (req, res) => {
 });
 
 // Create a new board with a unique ID and return it in the response.
-app.post("/api/boards", (req, res) => {
+app.post("/api/boards", async (req, res) => {
   const name = req.body?.name?.trim();
 
   if (!name) {
@@ -63,14 +135,21 @@ app.post("/api/boards", (req, res) => {
     name,
     owner: req.body?.owner || "unknown",
     updatedAt: new Date().toISOString(),
+    content: normalizeContent(req.body?.content),
   };
 
   boardStore.unshift(newBoard);
-  res.status(201).json({ data: newBoard });
+  try {
+    await persistBoardStore(boardStore);
+    res.status(201).json({ data: newBoard });
+  } catch (error) {
+    console.error("Failed to persist new board:", error);
+    res.status(500).json({ message: "Failed to save board" });
+  }
 });
 
 // Update an existing board's name and/or owner, or return 404 if not found.
-app.put("/api/boards/:id", (req, res) => {
+app.put("/api/boards/:id", async (req, res) => {
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
   if (boardIndex === -1) {
     res.status(404).json({ message: "Board not found" });
@@ -90,14 +169,21 @@ app.put("/api/boards/:id", (req, res) => {
     ...currentBoard,
     ...(nextName ? { name: nextName } : {}),
     ...(req.body?.owner ? { owner: req.body.owner } : {}),
+    ...(req.body?.content ? { content: normalizeContent(req.body.content) } : {}),
     updatedAt: new Date().toISOString(),
   };
 
   boardStore[boardIndex] = updatedBoard;
-  res.json({ data: updatedBoard });
+  try {
+    await persistBoardStore(boardStore);
+    res.json({ data: updatedBoard });
+  } catch (error) {
+    console.error("Failed to persist updated board:", error);
+    res.status(500).json({ message: "Failed to save board" });
+  }
 });
 
-app.delete("/api/boards/:id", (req, res) => {
+app.delete("/api/boards/:id", async (req, res) => {
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
   if (boardIndex === -1) {
     res.status(404).json({ message: "Board not found" });
@@ -105,7 +191,13 @@ app.delete("/api/boards/:id", (req, res) => {
   }
 
   boardStore.splice(boardIndex, 1);
-  res.status(204).send();
+  try {
+    await persistBoardStore(boardStore);
+    res.status(204).send();
+  } catch (error) {
+    console.error("Failed to persist deleted board:", error);
+    res.status(500).json({ message: "Failed to save board" });
+  }
 });
 
 // Mock AI endpoints return placeholder data for UI integration.

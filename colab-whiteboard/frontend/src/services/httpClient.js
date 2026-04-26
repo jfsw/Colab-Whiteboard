@@ -2,13 +2,30 @@ const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
 };
 
+const resolveDevelopmentApiBase = () => {
+  if (process.env.NODE_ENV !== "development") {
+    return "";
+  }
+
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  // CRA dev server runs on 3000; backend API runs on 4000.
+  if (window.location.port === "3000") {
+    return "http://localhost:4000";
+  }
+
+  return "";
+};
+
 // Resolves API paths against optional REACT_APP_API_URL for environment-based endpoints.
 const buildUrl = (path) => {
   if (!path) {
     return "";
   }
 
-  const baseUrl = process.env.REACT_APP_API_URL || "";
+  const baseUrl = process.env.REACT_APP_API_URL || resolveDevelopmentApiBase();
   if (!baseUrl) {
     return path;
   }
@@ -18,13 +35,20 @@ const buildUrl = (path) => {
 
 // Shared fetch wrapper with JSON defaults and consistent error handling.
 export const request = async (path, options = {}) => {
-  const response = await fetch(buildUrl(path), {
-    ...options,
-    headers: {
-      ...DEFAULT_HEADERS,
-      ...(options.headers || {}),
-    },
-  });
+  let response;
+  try {
+    response = await fetch(buildUrl(path), {
+      ...options,
+      headers: {
+        ...DEFAULT_HEADERS,
+        ...(options.headers || {}),
+      },
+    });
+  } catch (error) {
+    throw new Error(
+      "Unable to reach API. Start backend with 'pnpm backend:start' from workspace root.",
+    );
+  }
 
   if (!response.ok) {
     const message = await response.text();
@@ -33,6 +57,15 @@ export const request = async (path, options = {}) => {
 
   if (response.status === 204) {
     return null;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    const rawBody = await response.text();
+    const preview = rawBody.slice(0, 120).replace(/\s+/g, " ").trim();
+    throw new Error(
+      `Expected JSON response but received '${contentType || "unknown"}'. Body preview: ${preview || "<empty>"}`,
+    );
   }
 
   return response.json();

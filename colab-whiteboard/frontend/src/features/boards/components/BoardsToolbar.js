@@ -1,0 +1,273 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowUpDown, Filter, LayoutGrid, Plus, RefreshCw } from "lucide-react";
+import { boardsService } from "../../../services/boardsService";
+
+const TOOL_BUTTONS = [
+  { id: "home", title: "Boards / hide menus", Icon: LayoutGrid },
+  { id: "create", title: "New board", Icon: Plus },
+  { id: "organize", title: "Filter and sort", Icon: Filter },
+];
+
+const SORT_OPTIONS = ["Updated", "Name", "Owner"];
+
+const BoardsToolbar = ({
+  boards = [],
+  isLoading = false,
+  loadError = "",
+  onRefreshBoards = () => {},
+  onDisplayedBoardsChange = () => {},
+  activeTool,
+  onToolClick,
+}) => {
+  const [ownerFilter, setOwnerFilter] = useState("Everyone");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("Updated");
+  const [sortDirection, setSortDirection] = useState("Descending");
+  const [newBoardName, setNewBoardName] = useState("");
+  const [newBoardOwner, setNewBoardOwner] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [isCreatingBoard, setIsCreatingBoard] = useState(false);
+
+  const ownerOptions = useMemo(() => {
+    const owners = new Set(
+      (boards || [])
+        .map((board) => board.owner)
+        .filter((owner) => Boolean(owner && owner.trim())),
+    );
+
+    return [
+      "Everyone",
+      ...Array.from(owners).sort((a, b) => a.localeCompare(b)),
+    ];
+  }, [boards]);
+
+  const displayedBoards = useMemo(() => {
+    let items = [...(boards || [])];
+
+    if (ownerFilter !== "Everyone") {
+      items = items.filter((board) => board.owner === ownerFilter);
+    }
+
+    const normalizedSearch = searchTerm.trim().toLowerCase();
+    if (normalizedSearch) {
+      items = items.filter((board) =>
+        board.name?.toLowerCase().includes(normalizedSearch),
+      );
+    }
+
+    const direction = sortDirection === "Ascending" ? 1 : -1;
+    items.sort((a, b) => {
+      if (sortBy === "Name") {
+        return direction * (a.name || "").localeCompare(b.name || "");
+      }
+
+      if (sortBy === "Owner") {
+        return direction * (a.owner || "").localeCompare(b.owner || "");
+      }
+
+      return direction * (a.updatedAt || "").localeCompare(b.updatedAt || "");
+    });
+
+    return items;
+  }, [boards, ownerFilter, searchTerm, sortBy, sortDirection]);
+
+  useEffect(() => {
+    onDisplayedBoardsChange(displayedBoards);
+  }, [displayedBoards, onDisplayedBoardsChange]);
+
+  const panelMode = activeTool;
+  const isPanelOpen = panelMode !== "home";
+
+  const renderChipGroup = ({ options, activeValue, onSelect }) => (
+    <div className="boards-popup-group">
+      {options.map((option) => (
+        <button
+          key={String(option)}
+          type="button"
+          className={`boards-popup-chip ${activeValue === option ? "active" : ""}`}
+          onClick={() => onSelect(option)}
+          title={option}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderSection = (title, children, note) => (
+    <section className="boards-popup-section">
+      <header className="boards-popup-heading">{title}</header>
+      {note ? <p className="boards-popup-note">{note}</p> : null}
+      {children}
+    </section>
+  );
+
+  const resetOrganizeFilters = () => {
+    setOwnerFilter("Everyone");
+    setSearchTerm("");
+    setSortBy("Updated");
+    setSortDirection("Descending");
+  };
+
+  const handleCreateBoard = async () => {
+    setCreateError("");
+    const trimmedName = newBoardName.trim();
+
+    if (!trimmedName) {
+      setCreateError("Board name is required.");
+      return;
+    }
+
+    setIsCreatingBoard(true);
+    try {
+      await boardsService.create({
+        name: trimmedName,
+        owner: newBoardOwner.trim(),
+      });
+      setNewBoardName("");
+      setNewBoardOwner("");
+      await onRefreshBoards();
+      onToolClick("home");
+    } catch (error) {
+      setCreateError(
+        error instanceof Error ? error.message : "Failed to create board",
+      );
+    } finally {
+      setIsCreatingBoard(false);
+    }
+  };
+
+  const renderPopupContent = () => {
+    switch (panelMode) {
+      case "create":
+        return (
+          <>
+            {renderSection(
+              "Create Board",
+              <div className="boards-create-form">
+                <input
+                  className="boards-popup-input"
+                  type="text"
+                  placeholder="Board name"
+                  value={newBoardName}
+                  onChange={(event) => setNewBoardName(event.target.value)}
+                />
+                <input
+                  className="boards-popup-input"
+                  type="text"
+                  placeholder="Owner (optional)"
+                  value={newBoardOwner}
+                  onChange={(event) => setNewBoardOwner(event.target.value)}
+                />
+                {createError ? (
+                  <div className="boards-inline-error" role="alert">
+                    {createError}
+                  </div>
+                ) : null}
+              </div>,
+              "Create a board, then it will appear in the list below.",
+            )}
+            <div className="boards-panel-actions">
+              <button
+                type="button"
+                className="boards-popup-chip boards-popup-chip--wide active"
+                onClick={handleCreateBoard}
+                disabled={isCreatingBoard || isLoading}
+              >
+                {isCreatingBoard ? "Creating..." : "Create board"}
+              </button>
+            </div>
+          </>
+        );
+      case "organize":
+        return (
+          <>
+            {renderSection(
+              "Filter by owner",
+              renderChipGroup({
+                options: ownerOptions,
+                activeValue: ownerFilter,
+                onSelect: setOwnerFilter,
+              }),
+              "Choose who owns the boards you want to see.",
+            )}
+            {renderSection(
+              "Search",
+              <div className="boards-popup-controls boards-popup-controls--compact">
+                <input
+                  className="boards-popup-input"
+                  type="text"
+                  placeholder="Find board by name"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                />
+              </div>,
+            )}
+            {renderSection(
+              "Sort by",
+              renderChipGroup({
+                options: SORT_OPTIONS,
+                activeValue: sortBy,
+                onSelect: setSortBy,
+              }),
+            )}
+            {renderSection(
+              "Direction",
+              renderChipGroup({
+                options: ["Descending", "Ascending"],
+                activeValue: sortDirection,
+                onSelect: setSortDirection,
+              }),
+            )}
+            {loadError ? (
+              <div className="boards-inline-error" role="alert">
+                {loadError}
+              </div>
+            ) : null}
+            {isLoading ? (
+              <div className="boards-popup-note">Loading boards...</div>
+            ) : null}
+            <div className="boards-panel-actions">
+              <button
+                type="button"
+                className="boards-popup-chip boards-popup-chip--wide"
+                onClick={resetOrganizeFilters}
+              >
+                <RefreshCw size={14} />
+                Reset filters
+              </button>
+            </div>
+          </>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className={`boards-toolbar-shell ${isPanelOpen ? "open" : ""}`}>
+      <div className="boards-toolbar-buttons">
+        {TOOL_BUTTONS.map(({ id, title, Icon }) => {
+          const isActive = activeTool === id;
+
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onToolClick(id)}
+              className={`boards-toolbar-btn ${isActive ? "active" : ""}`}
+              title={title}
+            >
+              <Icon size={24} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="boards-toolbar-panel-shell" aria-hidden={!isPanelOpen}>
+        <div className="boards-toolbar-panel-layer">{renderPopupContent()}</div>
+      </div>
+    </div>
+  );
+};
+
+export default BoardsToolbar;

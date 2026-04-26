@@ -104,3 +104,18 @@
   color: var(--color-paper);
   font-weight: 700;
 }
+
+.nav-link.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+
+.nav-link.disabled:hover {
+  transform: none;
+  color: rgba(245, 245, 242, 0.82);
+}
+
+.nav-link.disabled::after {
+  transform: scaleX(0);
+}

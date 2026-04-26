@@ -1,8 +1,18 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import "../styles/Whiteboard.css";
 import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardCanvas";
 import { WhiteboardToolbar } from "../features/whiteboard/components";
 import { useToolbarMotion } from "../features/whiteboard/hooks/useToolbarMotion";
+import { boardsService } from "../services/boardsService";
+import {
+  cloneDocumentState,
+  createEmptyDocumentState,
+} from "../features/whiteboard/model/documentState";
+import {
+  setHasBoardsFlag,
+  setLastOpenedBoardId,
+} from "../services/boardSessionService";
 
 // Tools that require the auxiliary popup panel.
 const POPUP_TOOLS = [
@@ -23,12 +33,48 @@ const getPanelIntentMode = (tool, isChatbotOpen) => {
   return POPUP_TOOLS.includes(tool) ? "popup" : "closed";
 };
 
+const normalizeDocumentState = (value) => {
+  if (!value || typeof value !== "object") {
+    return createEmptyDocumentState();
+  }
+
+  const entitiesById =
+    value.entitiesById && typeof value.entitiesById === "object"
+      ? value.entitiesById
+      : {};
+  const order = Array.isArray(value.order)
+    ? value.order.filter((id) => typeof id === "string")
+    : [];
+
+  return {
+    entitiesById,
+    order,
+  };
+};
+
 // Connects whiteboard canvas behavior with toolbar UI and motion state.
 const Whiteboard = () => {
-  const { shellMode, contentMode, phase, isTransitioning, requestMode } =
-    useToolbarMotion({
-      initialMode: "closed",
-    });
+  const [searchParams] = useSearchParams();
+  const boardId = searchParams.get("boardId") || "";
+  const [isBoardLoading, setIsBoardLoading] = useState(Boolean(boardId));
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [isBoardSaving, setIsBoardSaving] = useState(false);
+  const saveQueueRef = useRef(Promise.resolve());
+  const isBoardReadyRef = useRef(false);
+  const activeBoardIdRef = useRef(boardId);
+
+  const {
+    shellMode,
+    contentMode,
+    phase,
+    isTransitioning,
+    requestMode,
+    notifyShellTransitionEnd,
+    notifyPanelLayerTransitionEnd,
+  } = useToolbarMotion({
+    initialMode: "closed",
+  });
 
   const visualPanelModeForCanvas =
     shellMode === "closed" && phase === "resizing" && contentMode !== "closed"
@@ -63,11 +109,92 @@ const Whiteboard = () => {
     handleWheel,
     undo,
     redo,
+    replaceDocumentState,
   } = useWhiteboardCanvas({
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
     panelPhase: phase,
+    onDocumentChange: useCallback((nextDocumentState) => {
+      const currentBoardId = activeBoardIdRef.current;
+      if (!currentBoardId || !isBoardReadyRef.current) {
+        return;
+      }
+
+      const documentSnapshot = cloneDocumentState(nextDocumentState);
+      saveQueueRef.current = saveQueueRef.current
+        .then(async () => {
+          setIsBoardSaving(true);
+          await boardsService.update(currentBoardId, {
+            content: { documentState: documentSnapshot },
+          });
+          setSaveError("");
+        })
+        .catch((error) => {
+          setSaveError(
+            error instanceof Error ? error.message : "Failed to save board",
+          );
+        })
+        .finally(() => {
+          setIsBoardSaving(false);
+        });
+    }, []),
   });
+
+  useEffect(() => {
+    activeBoardIdRef.current = boardId;
+    saveQueueRef.current = Promise.resolve();
+    setLoadError("");
+    setSaveError("");
+
+    if (!boardId) {
+      isBoardReadyRef.current = false;
+      replaceDocumentState(createEmptyDocumentState());
+      setIsBoardLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setIsBoardLoading(true);
+    isBoardReadyRef.current = false;
+
+    boardsService
+      .getById(boardId)
+      .then((response) => {
+        if (cancelled) {
+          return;
+        }
+
+        const board = response?.data ?? response;
+        const nextDocumentState = normalizeDocumentState(
+          board?.content?.documentState ?? board?.content,
+        );
+
+        replaceDocumentState(nextDocumentState);
+        setHasBoardsFlag(true);
+        setLastOpenedBoardId(boardId);
+        isBoardReadyRef.current = true;
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+
+        setLoadError(
+          error instanceof Error ? error.message : "Failed to load board",
+        );
+        replaceDocumentState(createEmptyDocumentState());
+        isBoardReadyRef.current = false;
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsBoardLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [boardId, replaceDocumentState]);
 
   const panelIntentMode = getPanelIntentMode(activeTool, aiChatbotOpen);
 
@@ -101,6 +228,35 @@ const Whiteboard = () => {
 
   return (
     <div className="whiteboard-container">
+      {boardId ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 16,
+            right: 16,
+            zIndex: 20,
+            padding: "10px 14px",
+            borderRadius: 12,
+            background: saveError
+              ? "rgba(120, 20, 20, 0.92)"
+              : "rgba(20, 20, 20, 0.82)",
+            color: "#fff",
+            fontSize: 13,
+            maxWidth: 360,
+            boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)",
+          }}
+        >
+          {isBoardLoading
+            ? "Loading board..."
+            : loadError
+              ? `Load failed: ${loadError}`
+              : isBoardSaving
+                ? "Saving board..."
+                : saveError
+                  ? `Save failed: ${saveError}`
+                  : "Board saved"}
+        </div>
+      ) : null}
       <div ref={containerRef} className="whiteboard-inner-container">
         <svg className="whiteboard-border">
           <path
@@ -157,6 +313,8 @@ const Whiteboard = () => {
         onRedo={redo}
         toolOptions={toolOptions}
         onToolOptionChange={updateToolOption}
+        onShellTransitionEnd={notifyShellTransitionEnd}
+        onPanelLayerTransitionEnd={notifyPanelLayerTransitionEnd}
       />
     </div>
   );

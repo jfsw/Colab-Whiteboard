@@ -46,6 +46,12 @@ export const useCommandHistory = () => {
     return poppedEntry;
   }, []);
 
+  const reset = useCallback(() => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    bumpVersion();
+  }, []);
+
   return useMemo(
     () => ({
       canUndo,
@@ -53,7 +59,8 @@ export const useCommandHistory = () => {
       push,
       popUndo,
       popRedo,
+      reset,
     }),
-    [canRedo, canUndo, popRedo, popUndo, push],
+    [canRedo, canUndo, popRedo, popUndo, push, reset],
   );
 };

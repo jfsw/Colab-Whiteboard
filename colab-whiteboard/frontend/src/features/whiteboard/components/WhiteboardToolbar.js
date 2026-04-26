@@ -62,6 +62,8 @@ const WhiteboardToolbar = ({
   onRedo,
   toolOptions,
   onToolOptionChange,
+  onShellTransitionEnd,
+  onPanelLayerTransitionEnd,
 }) => {
   const {
     highlighterOpacity,
@@ -77,7 +79,12 @@ const WhiteboardToolbar = ({
     stickySize,
     fileAction,
   } = toolOptions;
-  const isPanelOpen = panelShellMode !== "closed";
+  const isClosingShellWithVisibleContent =
+    panelShellMode === "closed" &&
+    panelPhase === "resizing" &&
+    panelContentMode !== "closed";
+  const isPanelOpen =
+    panelShellMode !== "closed" || isClosingShellWithVisibleContent;
   const toolbarClassName = [
     "whiteboard-toolbar",
     isPanelOpen ? "open" : "",
@@ -328,9 +335,41 @@ const WhiteboardToolbar = ({
     const renderForTool = popupRenderers[activeTool];
     return renderForTool ? renderForTool() : null;
   };
+  const totalPrimaryButtons = TOOL_BUTTONS.length + 3;
+
+  const handleShellTransitionEnd = (event) => {
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== "height"
+    ) {
+      return;
+    }
+
+    onShellTransitionEnd?.();
+  };
+
+  const handlePanelLayerTransitionEnd = (event) => {
+    if (
+      event.target !== event.currentTarget ||
+      event.propertyName !== "opacity"
+    ) {
+      return;
+    }
+
+    const layerMode = event.currentTarget.dataset.panelMode;
+    if (layerMode !== panelContentMode) {
+      return;
+    }
+
+    onPanelLayerTransitionEnd?.();
+  };
 
   return (
-    <div ref={toolbarRef} className={toolbarClassName}>
+    <div
+      ref={toolbarRef}
+      className={toolbarClassName}
+      style={{ "--toolbar-button-count": totalPrimaryButtons }}
+    >
       <div className="primary-buttons">
         {TOOL_BUTTONS.map(({ id, title, Icon }) => {
           const isActive =
@@ -373,8 +412,16 @@ const WhiteboardToolbar = ({
           <Redo size={24} />
         </button>
       </div>
-      <div ref={auxPanelRef} className="toolbar-panel-shell">
-        <div className="toolbar-panel-layer toolbar-panel-layer--chatbot">
+      <div
+        ref={auxPanelRef}
+        className="toolbar-panel-shell"
+        onTransitionEnd={handleShellTransitionEnd}
+      >
+        <div
+          className="toolbar-panel-layer toolbar-panel-layer--chatbot"
+          data-panel-mode="chatbot"
+          onTransitionEnd={handlePanelLayerTransitionEnd}
+        >
           <div className="ai-chatbot-panel-inner">
             <div className="ai-chatbot-header">
               <div>
@@ -411,7 +458,11 @@ const WhiteboardToolbar = ({
             </div>
           </div>
         </div>
-        <div className="toolbar-panel-layer toolbar-panel-layer--popup">
+        <div
+          className="toolbar-panel-layer toolbar-panel-layer--popup"
+          data-panel-mode="popup"
+          onTransitionEnd={handlePanelLayerTransitionEnd}
+        >
           <div className="popup-buttons-inner">{renderPopupContent()}</div>
         </div>
       </div>

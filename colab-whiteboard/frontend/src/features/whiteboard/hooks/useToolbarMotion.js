@@ -5,9 +5,9 @@ const VALID_MODES = new Set(["closed", "popup", "chatbot"]);
 
 // Timing tokens used by the sequential transition phases.
 const DEFAULT_DURATIONS = {
-  exit: 150,
-  resize: 300,
-  enter: 150,
+  exit: 120,
+  resize: 230,
+  enter: 140,
 };
 
 const resolveMode = (mode) => (VALID_MODES.has(mode) ? mode : "closed");
@@ -31,7 +31,9 @@ export const useToolbarMotion = ({
   const shellModeRef = useRef(shellMode);
   const contentModeRef = useRef(contentMode);
   const phaseRef = useRef(phase);
-  const sequenceRef = useRef({ id: 0, timers: [] });
+  const targetModeRef = useRef(targetMode);
+  const sequenceRef = useRef({ id: 0 });
+  const stageTimerRef = useRef(null);
 
   useEffect(() => {
     shellModeRef.current = shellMode;
@@ -45,19 +47,103 @@ export const useToolbarMotion = ({
     phaseRef.current = phase;
   }, [phase]);
 
-  // Clears pending transition timers so latest interaction always wins.
-  const clearSequence = useCallback(() => {
-    sequenceRef.current.timers.forEach((timerId) => {
-      window.clearTimeout(timerId);
-    });
-    sequenceRef.current.timers = [];
+  useEffect(() => {
+    targetModeRef.current = targetMode;
+  }, [targetMode]);
+
+  // Clears active fallback timer so the newest transition stage controls completion.
+  const clearStageTimer = useCallback(() => {
+    if (stageTimerRef.current === null) {
+      return;
+    }
+
+    window.clearTimeout(stageTimerRef.current);
+    stageTimerRef.current = null;
   }, []);
 
   useEffect(() => {
     return () => {
-      clearSequence();
+      clearStageTimer();
     };
-  }, [clearSequence]);
+  }, [clearStageTimer]);
+
+  const handleEnterComplete = useCallback(
+    (sequenceId) => {
+      if (sequenceRef.current.id !== sequenceId) {
+        return;
+      }
+
+      clearStageTimer();
+      setPhase("idle");
+    },
+    [clearStageTimer],
+  );
+
+  const beginEnter = useCallback(
+    (sequenceId, nextMode) => {
+      if (sequenceRef.current.id !== sequenceId) {
+        return;
+      }
+
+      clearStageTimer();
+      setPhase("entering");
+      setContentMode(nextMode);
+
+      stageTimerRef.current = window.setTimeout(() => {
+        handleEnterComplete(sequenceId);
+      }, timing.enter + 40);
+    },
+    [clearStageTimer, handleEnterComplete, timing.enter],
+  );
+
+  const handleResizeComplete = useCallback(
+    (sequenceId) => {
+      if (sequenceRef.current.id !== sequenceId) {
+        return;
+      }
+
+      clearStageTimer();
+      const nextMode = targetModeRef.current;
+
+      if (nextMode === "closed") {
+        setContentMode("closed");
+        setPhase("idle");
+        return;
+      }
+
+      beginEnter(sequenceId, nextMode);
+    },
+    [beginEnter, clearStageTimer],
+  );
+
+  const beginResize = useCallback(
+    (sequenceId, nextMode) => {
+      if (sequenceRef.current.id !== sequenceId) {
+        return;
+      }
+
+      clearStageTimer();
+      setPhase("resizing");
+      setShellMode(nextMode);
+
+      stageTimerRef.current = window.setTimeout(() => {
+        handleResizeComplete(sequenceId);
+      }, timing.resize + 40);
+    },
+    [clearStageTimer, handleResizeComplete, timing.resize],
+  );
+
+  const handleExitComplete = useCallback(
+    (sequenceId) => {
+      if (sequenceRef.current.id !== sequenceId) {
+        return;
+      }
+
+      clearStageTimer();
+      beginResize(sequenceId, targetModeRef.current);
+    },
+    [beginResize, clearStageTimer],
+  );
 
   const requestMode = useCallback(
     (nextRawMode) => {
@@ -76,67 +162,47 @@ export const useToolbarMotion = ({
         return;
       }
 
-      clearSequence();
+      clearStageTimer();
       sequenceRef.current.id += 1;
       const currentSequenceId = sequenceRef.current.id;
 
-      // Step 2: resize panel shell to the target mode height.
-      const beginResize = () => {
-        if (sequenceRef.current.id !== currentSequenceId) {
-          return;
-        }
-
-        setPhase("resizing");
-        setShellMode(nextMode);
-
-        const resizeTimer = window.setTimeout(() => {
-          if (sequenceRef.current.id !== currentSequenceId) {
-            return;
-          }
-
-          if (nextMode === "closed") {
-            setContentMode("closed");
-            setPhase("idle");
-            return;
-          }
-
-          // Step 3: fade new content in after shell resize completes.
-          setPhase("entering");
-          setContentMode(nextMode);
-
-          const enterTimer = window.setTimeout(() => {
-            if (sequenceRef.current.id !== currentSequenceId) {
-              return;
-            }
-
-            setPhase("idle");
-          }, timing.enter);
-
-          sequenceRef.current.timers.push(enterTimer);
-        }, timing.resize);
-
-        sequenceRef.current.timers.push(resizeTimer);
-      };
-
       const shouldFadeOutCurrentContent =
-        currentShellMode !== "closed" && currentShellMode !== nextMode;
+        currentShellMode !== "closed" &&
+        currentContentMode !== "closed" &&
+        currentContentMode !== nextMode;
 
       // Step 1: fade old content out when swapping between visible modes.
       if (shouldFadeOutCurrentContent) {
         setPhase("exiting");
-
-        const exitTimer = window.setTimeout(() => {
-          beginResize();
-        }, timing.exit);
-
-        sequenceRef.current.timers.push(exitTimer);
+        stageTimerRef.current = window.setTimeout(() => {
+          handleExitComplete(currentSequenceId);
+        }, timing.exit + 40);
         return;
       }
 
-      beginResize();
+      beginResize(currentSequenceId, nextMode);
     },
-    [clearSequence, timing.enter, timing.exit, timing.resize],
+    [beginResize, clearStageTimer, handleExitComplete, timing.exit],
   );
+
+  const notifyShellTransitionEnd = useCallback(() => {
+    if (phaseRef.current !== "resizing") {
+      return;
+    }
+
+    handleResizeComplete(sequenceRef.current.id);
+  }, [handleResizeComplete]);
+
+  const notifyPanelLayerTransitionEnd = useCallback(() => {
+    if (phaseRef.current === "exiting") {
+      handleExitComplete(sequenceRef.current.id);
+      return;
+    }
+
+    if (phaseRef.current === "entering") {
+      handleEnterComplete(sequenceRef.current.id);
+    }
+  }, [handleEnterComplete, handleExitComplete]);
 
   return {
     shellMode,
@@ -145,5 +211,7 @@ export const useToolbarMotion = ({
     targetMode,
     isTransitioning: phase !== "idle",
     requestMode,
+    notifyShellTransitionEnd,
+    notifyPanelLayerTransitionEnd,
   };
 };

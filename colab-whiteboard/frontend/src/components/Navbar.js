@@ -1,10 +1,53 @@
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import {
+  BOARD_SESSION_CHANGE_EVENT,
+  getHasBoardsFlag,
+  getLastOpenedBoardId,
+} from "../services/boardSessionService";
 import "../styles/shared.css";
 import "../styles/Navbar.css";
 
 // Persistent top navigation shown on every route.
 const Navbar = () => {
+  const [isWhiteboardEnabled, setIsWhiteboardEnabled] = useState(false);
+  const [whiteboardTarget, setWhiteboardTarget] = useState("/board");
+
+  const syncFromSession = useCallback(() => {
+    const hasBoards = getHasBoardsFlag();
+    const lastOpenedBoardId = getLastOpenedBoardId();
+
+    setIsWhiteboardEnabled(hasBoards);
+    setWhiteboardTarget(
+      lastOpenedBoardId
+        ? `/board?boardId=${encodeURIComponent(lastOpenedBoardId)}`
+        : "/board",
+    );
+  }, []);
+
+  useEffect(() => {
+    syncFromSession();
+  }, [syncFromSession]);
+
+  useEffect(() => {
+    window.addEventListener(BOARD_SESSION_CHANGE_EVENT, syncFromSession);
+
+    return () => {
+      window.removeEventListener(BOARD_SESSION_CHANGE_EVENT, syncFromSession);
+    };
+  }, [syncFromSession]);
+
+  const handleWhiteboardClick = useCallback(
+    (event) => {
+      if (isWhiteboardEnabled) {
+        return;
+      }
+
+      event.preventDefault();
+    },
+    [isWhiteboardEnabled],
+  );
+
   return (
     <nav className="navbar">
       <div className="navbar-brand">
@@ -17,9 +60,22 @@ const Navbar = () => {
         <li>
           {/* NavLink adds active state class automatically for the current route. */}
           <NavLink
-            to="/board"
+            to={whiteboardTarget}
+            onClick={handleWhiteboardClick}
             className={({ isActive }) =>
-              isActive ? "nav-link active" : "nav-link"
+              [
+                "nav-link",
+                isActive ? "active" : "",
+                !isWhiteboardEnabled ? "disabled" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")
+            }
+            aria-disabled={!isWhiteboardEnabled}
+            title={
+              isWhiteboardEnabled
+                ? "Open whiteboard"
+                : "Create a board first to enable whiteboard"
             }
           >
             Whiteboard
