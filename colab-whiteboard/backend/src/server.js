@@ -36,7 +36,8 @@ const normalizeContent = (content) => {
   return {
     documentState: {
       entitiesById:
-        documentState.entitiesById && typeof documentState.entitiesById === "object"
+        documentState.entitiesById &&
+        typeof documentState.entitiesById === "object"
           ? documentState.entitiesById
           : {},
       order: Array.isArray(documentState.order)
@@ -56,7 +57,10 @@ const normalizeBoardStore = (items) =>
 
 const persistBoardStore = async (boardStore) => {
   await mkdir(dataDirectory, { recursive: true });
-  await writeFile(boardStoreFilePath, `${JSON.stringify(boardStore, null, 2)}\n`);
+  await writeFile(
+    boardStoreFilePath,
+    `${JSON.stringify(boardStore, null, 2)}\n`,
+  );
 };
 
 const loadBoardStore = async () => {
@@ -74,7 +78,9 @@ const loadBoardStore = async () => {
     }
   }
 
-  const seededBoards = normalizeBoardStore(boards.map((board) => ({ ...board })));
+  const seededBoards = normalizeBoardStore(
+    boards.map((board) => ({ ...board })),
+  );
   await persistBoardStore(seededBoards);
   return seededBoards;
 };
@@ -169,7 +175,9 @@ app.put("/api/boards/:id", async (req, res) => {
     ...currentBoard,
     ...(nextName ? { name: nextName } : {}),
     ...(req.body?.owner ? { owner: req.body.owner } : {}),
-    ...(req.body?.content ? { content: normalizeContent(req.body.content) } : {}),
+    ...(req.body?.content
+      ? { content: normalizeContent(req.body.content) }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
 

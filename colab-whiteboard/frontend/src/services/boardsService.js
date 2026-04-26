@@ -4,7 +4,8 @@ import { request } from "./httpClient";
 export const boardsService = {
   list: async () => request("/api/boards"),
 
-  getById: async (boardId) => request(`/api/boards/${encodeURIComponent(boardId)}`),
+  getById: async (boardId) =>
+    request(`/api/boards/${encodeURIComponent(boardId)}`),
 
   create: async (payload = {}) =>
     request("/api/boards", {
