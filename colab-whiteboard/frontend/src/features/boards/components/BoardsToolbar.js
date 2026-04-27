@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Filter, LayoutGrid, Plus, RefreshCw } from "lucide-react";
+import {
+  ArrowUpDown,
+  CheckCheck,
+  Filter,
+  LayoutGrid,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { boardsService } from "../../../services/boardsService";
 
 const TOOL_BUTTONS = [
@@ -16,6 +24,12 @@ const BoardsToolbar = ({
   loadError = "",
   onRefreshBoards = () => {},
   onDisplayedBoardsChange = () => {},
+  displayedBoardsCount = 0,
+  selectedBoardsCount = 0,
+  selectedDisplayedBoardsCount = 0,
+  isDeletingBoards = false,
+  onSelectAllDisplayedBoards = () => {},
+  onDeleteSelectedBoards = () => {},
   activeTool,
   onToolClick,
 }) => {
@@ -77,6 +91,10 @@ const BoardsToolbar = ({
 
   const panelMode = activeTool;
   const isPanelOpen = panelMode !== "home";
+  const canSelectAll =
+    displayedBoardsCount > 0 &&
+    selectedDisplayedBoardsCount < displayedBoardsCount;
+  const canDeleteSelected = selectedBoardsCount > 0 && !isDeletingBoards;
 
   const renderChipGroup = ({ options, activeValue, onSelect }) => (
     <div className="boards-popup-group">
@@ -262,6 +280,32 @@ const BoardsToolbar = ({
             </button>
           );
         })}
+        <div className="boards-toolbar-selection-actions">
+          <button
+            type="button"
+            className="boards-toolbar-btn"
+            onClick={onSelectAllDisplayedBoards}
+            disabled={!canSelectAll || isLoading}
+            title="Select all visible boards"
+            aria-label="Select all visible boards"
+          >
+            <CheckCheck size={24} />
+          </button>
+          <button
+            type="button"
+            className="boards-toolbar-btn boards-toolbar-btn--danger"
+            onClick={onDeleteSelectedBoards}
+            disabled={!canDeleteSelected || isLoading}
+            title="Delete selected boards"
+            aria-label={
+              isDeletingBoards
+                ? "Deleting selected boards"
+                : `Delete selected boards (${selectedBoardsCount})`
+            }
+          >
+            <Trash2 size={24} />
+          </button>
+        </div>
       </div>
       <div className="boards-toolbar-panel-shell" aria-hidden={!isPanelOpen}>
         <div className="boards-toolbar-panel-layer">{renderPopupContent()}</div>
