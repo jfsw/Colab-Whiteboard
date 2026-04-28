@@ -5,13 +5,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 0 clamp(14px, 2.4vw, 30px);
-  background: linear-gradient(
-    180deg,
-    rgba(11, 11, 11, 0.98),
-    rgba(11, 11, 11, 0.94)
-  );
+  background-color: var(--color-bg);
   box-shadow: none;
-
   backdrop-filter: blur(16px);
   position: sticky;
   top: 0;
@@ -21,28 +16,7 @@
 .navbar-brand {
   display: flex;
   align-items: center;
-}
-
-.logo {
-  font-size: 18px;
-  font-weight: bold;
-  color: var(--color-paper);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  padding: 10px 16px;
-  background: rgba(255, 255, 255, 0.04);
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.logo:hover {
-  color: var(--color-ink-strong);
-  background: var(--color-paper);
-  border-color: var(--color-paper);
-  transform: translateY(-1px);
+  height: 100%;
 }
 
 .navbar-menu {

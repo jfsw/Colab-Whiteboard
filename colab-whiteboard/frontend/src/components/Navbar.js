@@ -51,7 +51,7 @@ const Navbar = () => {
   return (
     <nav className="navbar">
       <div className="navbar-brand">
-        <NavLink to="/" className="logo">
+        <NavLink to="/" className="nav-link">
           Logo
         </NavLink>
       </div>
@@ -93,22 +93,12 @@ const Navbar = () => {
         </li>
         <li>
           <NavLink
-            to="/login"
+            to="/auth?mode=login"
             className={({ isActive }) =>
               isActive ? "nav-link active" : "nav-link"
             }
           >
             Login
-          </NavLink>
-        </li>
-        <li>
-          <NavLink
-            to="/register"
-            className={({ isActive }) =>
-              isActive ? "nav-link active" : "nav-link"
-            }
-          >
-            Register
           </NavLink>
         </li>
       </ul>

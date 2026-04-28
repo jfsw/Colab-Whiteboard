@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpDown,
   CheckCheck,
   Filter,
   LayoutGrid,
@@ -17,6 +16,8 @@ const TOOL_BUTTONS = [
 ];
 
 const SORT_OPTIONS = ["Updated", "Name", "Owner"];
+const DEFAULT_PREVIEW_VISIBLE_SPAN = 64;
+const DEFAULT_PREVIEW_FADE_LENGTH = 18;
 
 const BoardsToolbar = ({
   boards = [],
@@ -24,9 +25,14 @@ const BoardsToolbar = ({
   loadError = "",
   onRefreshBoards = () => {},
   onDisplayedBoardsChange = () => {},
+  previewVisibleSpan = DEFAULT_PREVIEW_VISIBLE_SPAN,
+  previewFadeLength = DEFAULT_PREVIEW_FADE_LENGTH,
+  onPreviewVisibleSpanChange = () => {},
+  onPreviewFadeLengthChange = () => {},
   displayedBoardsCount = 0,
   selectedBoardsCount = 0,
   selectedDisplayedBoardsCount = 0,
+  isAllDisplayedSelected = false,
   isDeletingBoards = false,
   onSelectAllDisplayedBoards = () => {},
   onDeleteSelectedBoards = () => {},
@@ -91,9 +97,7 @@ const BoardsToolbar = ({
 
   const panelMode = activeTool;
   const isPanelOpen = panelMode !== "home";
-  const canSelectAll =
-    displayedBoardsCount > 0 &&
-    selectedDisplayedBoardsCount < displayedBoardsCount;
+  const canToggleSelectDisplayed = displayedBoardsCount > 0;
   const canDeleteSelected = selectedBoardsCount > 0 && !isDeletingBoards;
 
   const renderChipGroup = ({ options, activeValue, onSelect }) => (
@@ -125,6 +129,11 @@ const BoardsToolbar = ({
     setSearchTerm("");
     setSortBy("Updated");
     setSortDirection("Descending");
+  };
+
+  const resetPreviewFadeControls = () => {
+    onPreviewVisibleSpanChange(DEFAULT_PREVIEW_VISIBLE_SPAN);
+    onPreviewFadeLengthChange(DEFAULT_PREVIEW_FADE_LENGTH);
   };
 
   const handleCreateBoard = async () => {
@@ -237,6 +246,58 @@ const BoardsToolbar = ({
                 onSelect: setSortDirection,
               }),
             )}
+            {renderSection(
+              "Preview fade",
+              <div className="boards-preview-controls">
+                <label className="boards-preview-slider-row">
+                  <div className="boards-preview-slider-header">
+                    <span className="boards-popup-label">Visible span</span>
+                    <span className="boards-preview-slider-value">
+                      {previewVisibleSpan}%
+                    </span>
+                  </div>
+                  <input
+                    className="boards-preview-range"
+                    type="range"
+                    min="35"
+                    max="90"
+                    step="1"
+                    value={previewVisibleSpan}
+                    onChange={(event) =>
+                      onPreviewVisibleSpanChange(Number(event.target.value))
+                    }
+                  />
+                  <p className="boards-popup-note">
+                    Keeps more of the preview visible on the right before it
+                    fades left.
+                  </p>
+                </label>
+                <label className="boards-preview-slider-row">
+                  <div className="boards-preview-slider-header">
+                    <span className="boards-popup-label">Fade length</span>
+                    <span className="boards-preview-slider-value">
+                      {previewFadeLength}%
+                    </span>
+                  </div>
+                  <input
+                    className="boards-preview-range"
+                    type="range"
+                    min="6"
+                    max="40"
+                    step="1"
+                    value={previewFadeLength}
+                    onChange={(event) =>
+                      onPreviewFadeLengthChange(Number(event.target.value))
+                    }
+                  />
+                  <p className="boards-popup-note">
+                    Controls how gradually the preview dissolves into the
+                    background.
+                  </p>
+                </label>
+              </div>,
+              "The preview stays as a background image and fades from the right side toward the left.",
+            )}
             {loadError ? (
               <div className="boards-inline-error" role="alert">
                 {loadError}
@@ -253,6 +314,14 @@ const BoardsToolbar = ({
               >
                 <RefreshCw size={14} />
                 Reset filters
+              </button>
+              <button
+                type="button"
+                className="boards-popup-chip boards-popup-chip--wide"
+                onClick={resetPreviewFadeControls}
+              >
+                <RefreshCw size={14} />
+                Reset preview fade
               </button>
             </div>
           </>
@@ -283,11 +352,19 @@ const BoardsToolbar = ({
         <div className="boards-toolbar-selection-actions">
           <button
             type="button"
-            className="boards-toolbar-btn"
+            className={`boards-toolbar-btn ${isAllDisplayedSelected ? "boards-toolbar-btn--toggle-active" : ""}`}
             onClick={onSelectAllDisplayedBoards}
-            disabled={!canSelectAll || isLoading}
-            title="Select all visible boards"
-            aria-label="Select all visible boards"
+            disabled={!canToggleSelectDisplayed || isLoading}
+            title={
+              isAllDisplayedSelected
+                ? "Deselect all visible boards"
+                : "Select all visible boards"
+            }
+            aria-label={
+              isAllDisplayedSelected
+                ? "Deselect all visible boards"
+                : "Select all visible boards"
+            }
           >
             <CheckCheck size={24} />
           </button>
