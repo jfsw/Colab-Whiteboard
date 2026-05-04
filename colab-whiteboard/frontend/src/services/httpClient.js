@@ -2,8 +2,25 @@ const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
 };
 
+const getEnvironmentValue = (key) => {
+  if (
+    typeof import.meta !== "undefined" &&
+    import.meta.env &&
+    key in import.meta.env
+  ) {
+    return import.meta.env[key];
+  }
+
+  if (typeof process !== "undefined" && process.env && key in process.env) {
+    return process.env[key];
+  }
+
+  return undefined;
+};
+
 const resolveDevelopmentApiBase = () => {
-  if (process.env.NODE_ENV !== "development") {
+  const mode = getEnvironmentValue("MODE") || getEnvironmentValue("NODE_ENV");
+  if (mode !== "development") {
     return "";
   }
 
@@ -19,13 +36,16 @@ const resolveDevelopmentApiBase = () => {
   return "";
 };
 
-// Resolves API paths against optional REACT_APP_API_URL for environment-based endpoints.
+// Resolves API paths against optional VITE_API_URL / REACT_APP_API_URL for env-based endpoints.
 const buildUrl = (path) => {
   if (!path) {
     return "";
   }
 
-  const baseUrl = process.env.REACT_APP_API_URL || resolveDevelopmentApiBase();
+  const baseUrl =
+    getEnvironmentValue("VITE_API_URL") ||
+    getEnvironmentValue("REACT_APP_API_URL") ||
+    resolveDevelopmentApiBase();
   if (!baseUrl) {
     return path;
   }

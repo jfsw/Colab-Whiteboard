@@ -3,17 +3,17 @@ import { request } from "./httpClient";
 // Wrapper for AI-assisted whiteboard endpoints.
 export const aiService = {
   suggestActions: (payload) =>
-    request("/ai/suggestions", {
+    request("/api/ai/suggestions", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   summarizeBoard: (payload) =>
-    request("/ai/summaries", {
+    request("/api/ai/summaries", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
   generateContent: (payload) =>
-    request("/ai/generate", {
+    request("/api/ai/generate", {
       method: "POST",
       body: JSON.stringify(payload),
     }),

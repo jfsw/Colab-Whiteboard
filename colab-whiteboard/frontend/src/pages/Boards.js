@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MousePointerClick, MousePointer2 } from "lucide-react";
 import BoardsToolbar from "../features/boards/components/BoardsToolbar";
+import { buildBoardPreviewBackground } from "../features/boards/utils/boardPreview";
 import {
   clearLastOpenedBoardId,
   setHasBoardsFlag,
@@ -28,151 +29,30 @@ const formatBoardDate = (isoDate) => {
   });
 };
 
-const samplePoints = (points, maxPoints = 90) => {
-  if (!Array.isArray(points) || points.length <= maxPoints) {
-    return Array.isArray(points) ? points : [];
-  }
+const DEFAULT_PREVIEW_MODE = "popup";
+const DEFAULT_POPUP_PREVIEW_HEIGHT = 192;
 
-  const step = Math.ceil(points.length / maxPoints);
-  return points.filter((_, index) => index % step === 0);
-};
+const isPreviewZoomInKey = (event) =>
+  event.key === "+" || event.key === "=" || event.code === "NumpadAdd";
 
-const DEFAULT_PREVIEW_VISIBLE_SPAN = 64;
-const DEFAULT_PREVIEW_FADE_LENGTH = 18;
-
-const buildBoardPreviewBackground = (board) => {
-  const entitiesById = board?.content?.documentState?.entitiesById;
-  if (!entitiesById || typeof entitiesById !== "object") {
-    return "";
-  }
-
-  const segments = [];
-
-  Object.values(entitiesById).forEach((entity) => {
-    if (!entity || typeof entity !== "object") {
-      return;
-    }
-
-    if (entity.kind === "stroke" && Array.isArray(entity.points)) {
-      const points = samplePoints(entity.points).filter(
-        (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y),
-      );
-
-      if (points.length > 1) {
-        segments.push({
-          type: "polyline",
-          points,
-          color: entity.color || "#111111",
-          opacity: Number.isFinite(entity.opacity) ? entity.opacity : 1,
-          size: Number.isFinite(entity.size) ? entity.size : 2,
-        });
-      }
-      return;
-    }
-
-    const hasRect =
-      Number.isFinite(entity.x) &&
-      Number.isFinite(entity.y) &&
-      Number.isFinite(entity.width) &&
-      Number.isFinite(entity.height);
-
-    if (hasRect) {
-      segments.push({
-        type: "rect",
-        x: entity.x,
-        y: entity.y,
-        width: Math.max(8, entity.width),
-        height: Math.max(8, entity.height),
-        color: entity.color || "#111111",
-        opacity: Number.isFinite(entity.opacity) ? entity.opacity : 1,
-        size: Number.isFinite(entity.size) ? entity.size : 2,
-      });
-    }
-  });
-
-  if (!segments.length) {
-    return "";
-  }
-
-  const collectedPoints = [];
-  segments.forEach((segment) => {
-    if (segment.type === "polyline") {
-      segment.points.forEach((point) => collectedPoints.push(point));
-      return;
-    }
-
-    collectedPoints.push({ x: segment.x, y: segment.y });
-    collectedPoints.push({
-      x: segment.x + segment.width,
-      y: segment.y + segment.height,
-    });
-  });
-
-  const bounds = collectedPoints.reduce(
-    (acc, point) => ({
-      minX: Math.min(acc.minX, point.x),
-      minY: Math.min(acc.minY, point.y),
-      maxX: Math.max(acc.maxX, point.x),
-      maxY: Math.max(acc.maxY, point.y),
-    }),
-    {
-      minX: Number.POSITIVE_INFINITY,
-      minY: Number.POSITIVE_INFINITY,
-      maxX: Number.NEGATIVE_INFINITY,
-      maxY: Number.NEGATIVE_INFINITY,
-    },
-  );
-
-  const viewWidth = 340;
-  const viewHeight = 180;
-  const padding = 16;
-  const sourceWidth = Math.max(1, bounds.maxX - bounds.minX);
-  const sourceHeight = Math.max(1, bounds.maxY - bounds.minY);
-  const scale = Math.min(
-    (viewWidth - padding * 2) / sourceWidth,
-    (viewHeight - padding * 2) / sourceHeight,
-  );
-  const offsetX = (viewWidth - sourceWidth * scale) / 2;
-  const offsetY = (viewHeight - sourceHeight * scale) / 2;
-
-  const toViewX = (x) => ((x - bounds.minX) * scale + offsetX).toFixed(2);
-  const toViewY = (y) => ((y - bounds.minY) * scale + offsetY).toFixed(2);
-
-  const elements = segments
-    .map((segment) => {
-      if (segment.type === "polyline") {
-        const points = segment.points
-          .map((point) => `${toViewX(point.x)},${toViewY(point.y)}`)
-          .join(" ");
-
-        return `<polyline fill='none' stroke='${segment.color}' stroke-opacity='${Math.max(0.18, Math.min(1, segment.opacity))}' stroke-width='${Math.max(1, segment.size * Math.max(scale * 0.25, 0.5)).toFixed(2)}' stroke-linecap='round' stroke-linejoin='round' points='${points}' />`;
-      }
-
-      return `<rect x='${toViewX(segment.x)}' y='${toViewY(segment.y)}' width='${(segment.width * scale).toFixed(2)}' height='${(segment.height * scale).toFixed(2)}' fill='none' stroke='${segment.color}' stroke-opacity='${Math.max(0.16, Math.min(1, segment.opacity))}' stroke-width='${Math.max(1, segment.size * Math.max(scale * 0.2, 0.45)).toFixed(2)}' rx='6' ry='6' />`;
-    })
-    .join("");
-
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${viewWidth} ${viewHeight}'><rect width='100%' height='100%' fill='transparent' />${elements}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-};
+const isPreviewZoomOutKey = (event) =>
+  event.key === "-" || event.key === "_" || event.code === "NumpadSubtract";
 
 const Boards = () => {
   const navigate = useNavigate();
   const [activeTool, setActiveTool] = useState("home");
   const [boards, setBoards] = useState([]);
   const [displayedBoards, setDisplayedBoards] = useState([]);
-  const [previewVisibleSpan, setPreviewVisibleSpan] = useState(
-    DEFAULT_PREVIEW_VISIBLE_SPAN,
-  );
-  const [previewFadeLength, setPreviewFadeLength] = useState(
-    DEFAULT_PREVIEW_FADE_LENGTH,
-  );
+  const [previewMode, setPreviewMode] = useState(DEFAULT_PREVIEW_MODE);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [hoveredBoardId, setHoveredBoardId] = useState(null);
   const [selectedBoardIds, setSelectedBoardIds] = useState([]);
   const [isBoardsLoading, setIsBoardsLoading] = useState(true);
   const [isDeletingBoards, setIsDeletingBoards] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [boardsError, setBoardsError] = useState("");
   const [selectionError, setSelectionError] = useState("");
+  const previewCacheRef = useRef(new Map());
 
   const loadBoards = useCallback(async () => {
     setIsBoardsLoading(true);
@@ -213,8 +93,44 @@ const Boards = () => {
     );
   }, [boards]);
 
+  useEffect(() => {
+    if (!hoveredBoardId) {
+      return;
+    }
+
+    const isHoveredBoardVisible = displayedBoards.some(
+      (board) => board.id === hoveredBoardId,
+    );
+
+    if (!isHoveredBoardVisible) {
+      setHoveredBoardId(null);
+    }
+  }, [displayedBoards, hoveredBoardId]);
+
   const handleToolClick = (tool) => {
     setActiveTool(tool);
+  };
+
+  const handleBoardCardMouseEnter = (boardId) => {
+    setHoveredBoardId(boardId);
+  };
+
+  const handleBoardCardMouseLeave = (boardId) => {
+    setHoveredBoardId((currentBoardId) =>
+      currentBoardId === boardId ? null : currentBoardId,
+    );
+  };
+
+  const handleZoomOutPreview = () => {
+    setPreviewScale((currentScale) =>
+      Math.max(0.5, Number((currentScale - 0.1).toFixed(1))),
+    );
+  };
+
+  const handleZoomInPreview = () => {
+    setPreviewScale((currentScale) =>
+      Math.min(2, Number((currentScale + 0.1).toFixed(1))),
+    );
   };
 
   const handleOpenBoard = (boardId) => {
@@ -232,6 +148,20 @@ const Boards = () => {
   };
 
   const handleBoardCardKeyDown = (event, boardId) => {
+    if (previewMode === "popup" && hoveredBoardId === boardId) {
+      if (isPreviewZoomInKey(event)) {
+        event.preventDefault();
+        handleZoomInPreview();
+        return;
+      }
+
+      if (isPreviewZoomOutKey(event)) {
+        event.preventDefault();
+        handleZoomOutPreview();
+        return;
+      }
+    }
+
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       handleOpenBoard(boardId);
@@ -246,6 +176,43 @@ const Boards = () => {
       handleToggleBoardSelection(boardId);
     }
   };
+
+  useEffect(() => {
+    if (previewMode !== "popup" || !hoveredBoardId) {
+      return undefined;
+    }
+
+    const handleWindowKeyDown = (event) => {
+      const target = event.target;
+      const isTypingTarget =
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+
+      if (isTypingTarget) {
+        return;
+      }
+
+      if (isPreviewZoomInKey(event)) {
+        event.preventDefault();
+        handleZoomInPreview();
+        return;
+      }
+
+      if (isPreviewZoomOutKey(event)) {
+        event.preventDefault();
+        handleZoomOutPreview();
+      }
+    };
+
+    window.addEventListener("keydown", handleWindowKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleWindowKeyDown);
+    };
+  }, [hoveredBoardId, previewMode]);
 
   const handleToggleBoardSelection = (boardId) => {
     setSelectionError("");
@@ -286,13 +253,13 @@ const Boards = () => {
     setIsDeleteConfirmOpen(true);
   };
 
-  const handleCancelDeleteSelectedBoards = () => {
+  const handleCancelDeleteSelectedBoards = useCallback(() => {
     if (isDeletingBoards) {
       return;
     }
 
     setIsDeleteConfirmOpen(false);
-  };
+  }, [isDeletingBoards]);
 
   const handleConfirmDeleteSelectedBoards = async () => {
     if (!selectedBoardIds.length || isDeletingBoards) {
@@ -349,7 +316,7 @@ const Boards = () => {
     return () => {
       window.removeEventListener("keydown", handleEscapeKey);
     };
-  }, [isDeleteConfirmOpen, isDeletingBoards]);
+  }, [isDeleteConfirmOpen, handleCancelDeleteSelectedBoards]);
 
   const selectedDisplayedBoardCount = displayedBoards.filter((board) =>
     selectedBoardIds.includes(board.id),
@@ -357,22 +324,32 @@ const Boards = () => {
   const isAllDisplayedSelected =
     displayedBoards.length > 0 &&
     selectedDisplayedBoardCount === displayedBoards.length;
-  const previewFadeStart = Math.max(
-    0,
-    100 - previewVisibleSpan - previewFadeLength,
-  );
-  const previewFadeStop = Math.max(0, 100 - previewVisibleSpan);
-  const boardPreviewById = useMemo(
-    () =>
-      Object.fromEntries(
-        displayedBoards.map((board) => [
-          board.id,
-          buildBoardPreviewBackground(board),
-        ]),
-      ),
-    [displayedBoards],
-  );
+  const boardPreviewById = useMemo(() => {
+    const nextPreviewById = {};
+    const activeCacheKeys = new Set();
 
+    displayedBoards.forEach((board) => {
+      const cacheKey = `${board.id}:${board.updatedAt || ""}`;
+      activeCacheKeys.add(cacheKey);
+
+      if (!previewCacheRef.current.has(cacheKey)) {
+        previewCacheRef.current.set(
+          cacheKey,
+          buildBoardPreviewBackground(board),
+        );
+      }
+
+      nextPreviewById[board.id] = previewCacheRef.current.get(cacheKey) || "";
+    });
+
+    for (const existingKey of previewCacheRef.current.keys()) {
+      if (!activeCacheKeys.has(existingKey)) {
+        previewCacheRef.current.delete(existingKey);
+      }
+    }
+
+    return nextPreviewById;
+  }, [displayedBoards]);
   return (
     <div className="boards-container">
       <div className="boards-toolbar">
@@ -382,10 +359,8 @@ const Boards = () => {
           loadError={boardsError}
           onRefreshBoards={loadBoards}
           onDisplayedBoardsChange={setDisplayedBoards}
-          previewVisibleSpan={previewVisibleSpan}
-          previewFadeLength={previewFadeLength}
-          onPreviewVisibleSpanChange={setPreviewVisibleSpan}
-          onPreviewFadeLengthChange={setPreviewFadeLength}
+          previewMode={previewMode}
+          onPreviewModeChange={setPreviewMode}
           displayedBoardsCount={displayedBoards.length}
           selectedBoardsCount={selectedBoardIds.length}
           selectedDisplayedBoardsCount={selectedDisplayedBoardCount}
@@ -407,7 +382,11 @@ const Boards = () => {
           </div>
         ) : null}
         {!isBoardsLoading && !boardsError ? (
-          <div className="boards-list-column" role="list" aria-label="Boards">
+          <div
+            className={`boards-list-column ${hoveredBoardId ? "boards-list-column--popup-active" : ""}`}
+            role="list"
+            aria-label="Boards"
+          >
             {selectedBoardIds.length > 0 ? (
               <div className="boards-list-selection-status" aria-live="polite">
                 Selected {selectedBoardIds.length}/{boards.length}
@@ -424,59 +403,117 @@ const Boards = () => {
             {displayedBoards.map((board) =>
               (() => {
                 const previewBackground = boardPreviewById[board.id] || "";
+                const isPopupPreviewOpen = hoveredBoardId === board.id;
 
                 return (
-                  <article
+                  <div
                     key={board.id}
-                    className={`boards-list-card ${selectedBoardIds.includes(board.id) ? "boards-list-card--selected" : ""} ${previewBackground ? "boards-list-card--with-preview" : ""}`}
-                    role="listitem"
-                    tabIndex={0}
-                    aria-label={`${board.name || "Untitled board"}. Left click to open, right click to select.`}
+                    className={`boards-list-item ${isPopupPreviewOpen ? "boards-list-item--popup-open" : ""}`}
+                    role="presentation"
+                    onMouseEnter={() => handleBoardCardMouseEnter(board.id)}
+                    onMouseLeave={() => handleBoardCardMouseLeave(board.id)}
                     onClick={() => handleBoardCardClick(board.id)}
-                    onContextMenu={(event) =>
-                      handleBoardCardContextMenu(event, board.id)
-                    }
-                    onKeyDown={(event) => handleBoardCardKeyDown(event, board.id)}
-                    style={{
-                      "--boards-preview-visible-span": `${previewVisibleSpan}%`,
-                      "--boards-preview-fade-length": `${previewFadeLength}%`,
-                      "--boards-preview-fade-start": `${previewFadeStart}%`,
-                      "--boards-preview-fade-stop": `${previewFadeStop}%`,
-                    }}
                   >
-                    {previewBackground ? (
+                    <div
+                      className={`boards-list-popup ${isPopupPreviewOpen ? "boards-list-popup--open" : ""}`}
+                      aria-hidden={!isPopupPreviewOpen}
+                      style={{
+                        "--boards-popup-preview-height": `${DEFAULT_POPUP_PREVIEW_HEIGHT}px`,
+                      }}
+                    >
                       <div
-                        className="boards-list-preview"
-                        aria-hidden="true"
-                        style={{ backgroundImage: previewBackground }}
-                      />
-                    ) : null}
-                    <div className="boards-list-card-content">
-                      <div className="boards-list-card-top">
-                        <h3 className="boards-list-title">
-                          {board.name || "Untitled board"}
-                        </h3>
-                        <div className="boards-list-meta">
-                          <span className="boards-list-owner">
-                            Owner: {board.owner || "unknown"}
+                        className="boards-list-popup-card"
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleToggleBoardSelection(board.id);
+                        }}
+                        style={{
+                          backgroundImage: previewBackground,
+                          backgroundSize: `${Math.round(previewScale * 100)}%`,
+                        }}
+                      >
+                        <div
+                          className="boards-list-popup-scale-controls"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            aria-label="Zoom out preview"
+                            title="Zoom out preview"
+                            onClick={handleZoomOutPreview}
+                          >
+                            -
+                          </button>
+                          <span className="boards-list-popup-scale-value">
+                            {Math.round(previewScale * 100)}%
                           </span>
-                          <span className="boards-list-updated">
-                            Updated: {formatBoardDate(board.updatedAt)}
+                          <button
+                            type="button"
+                            aria-label="Zoom in preview"
+                            title="Zoom in preview"
+                            onClick={handleZoomInPreview}
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <div className="boards-list-popup-card-overlay" />
+                        <div className="boards-list-popup-card-content">
+                          <h3 className="boards-list-popup-title">
+                            {board.name || "Untitled board"}
+                          </h3>
+                          <div className="boards-list-popup-meta">
+                            <span>Owner: {board.owner || "unknown"}</span>
+                            <span>
+                              Updated: {formatBoardDate(board.updatedAt)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <article
+                      className={`boards-list-card ${selectedBoardIds.includes(board.id) ? "boards-list-card--selected" : ""}`}
+                      role="listitem"
+                      tabIndex={0}
+                      aria-label={`${board.name || "Untitled board"}. Left click to open, right click to select.`}
+                      onContextMenu={(event) =>
+                        handleBoardCardContextMenu(event, board.id)
+                      }
+                      onKeyDown={(event) =>
+                        handleBoardCardKeyDown(event, board.id)
+                      }
+                    >
+                      <div className="boards-list-card-content">
+                        <div className="boards-list-card-top">
+                          <h3 className="boards-list-title">
+                            {board.name || "Untitled board"}
+                          </h3>
+                          <div className="boards-list-meta">
+                            <span className="boards-list-owner">
+                              Owner: {board.owner || "unknown"}
+                            </span>
+                            <span className="boards-list-updated">
+                              Updated: {formatBoardDate(board.updatedAt)}
+                            </span>
+                          </div>
+                        </div>
+                        <div
+                          className="boards-list-card-hints"
+                          aria-hidden="true"
+                        >
+                          <span className="boards-list-hint">
+                            <MousePointerClick size={14} />
+                            <span>Left click opens</span>
+                          </span>
+                          <span className="boards-list-hint">
+                            <MousePointer2 size={14} />
+                            <span>Right click selects</span>
                           </span>
                         </div>
                       </div>
-                      <div className="boards-list-card-hints" aria-hidden="true">
-                        <span className="boards-list-hint">
-                          <MousePointerClick size={14} />
-                          <span>Left click opens</span>
-                        </span>
-                        <span className="boards-list-hint">
-                          <MousePointer2 size={14} />
-                          <span>Right click selects</span>
-                        </span>
-                      </div>
-                    </div>
-                  </article>
+                    </article>
+                  </div>
                 );
               })(),
             )}

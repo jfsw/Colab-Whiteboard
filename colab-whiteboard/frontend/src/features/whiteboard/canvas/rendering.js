@@ -271,6 +271,7 @@ export const renderWhiteboardScene = ({
   selectionIds,
   draft,
   marquee,
+  eraserPreview,
 }) => {
   if (!canvas || !ctx) {
     return;
@@ -320,6 +321,35 @@ export const renderWhiteboardScene = ({
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
     ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
     ctx.setLineDash([]);
+  }
+
+  if (eraserPreview?.point && Number.isFinite(eraserPreview.radius)) {
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(
+      eraserPreview.point.x,
+      eraserPreview.point.y,
+      eraserPreview.radius,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fillStyle = "rgba(255, 92, 92, 0.14)";
+    ctx.strokeStyle = "rgba(255, 92, 92, 0.95)";
+    ctx.lineWidth = Math.max(1, 1.5 / viewport.scale);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(
+      eraserPreview.point.x,
+      eraserPreview.point.y,
+      Math.max(1.5 / viewport.scale, 1),
+      0,
+      Math.PI * 2,
+    );
+    ctx.fillStyle = "rgba(255, 92, 92, 1)";
+    ctx.fill();
+    ctx.restore();
   }
 
   ctx.restore();

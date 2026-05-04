@@ -3,6 +3,7 @@ import express from "express";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 import { boards } from "./mock/boards.js";
 
@@ -22,6 +23,26 @@ const createEmptyDocumentState = () => ({
 const createEmptyContent = () => ({
   documentState: createEmptyDocumentState(),
 });
+
+const boardCreateSchema = z.object({
+  name: z.string().trim().min(1, "Board name is required"),
+  owner: z.string().optional(),
+  content: z.unknown().optional(),
+});
+
+const boardUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, "Board name cannot be empty").optional(),
+    owner: z.string().optional(),
+    content: z.unknown().optional(),
+  })
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.owner !== undefined ||
+      value.content !== undefined,
+    { message: "At least one field is required to update board" },
+  );
 
 const normalizeContent = (content) => {
   if (!content || typeof content !== "object") {
@@ -105,7 +126,7 @@ const createBoardId = () => {
 };
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "colab-whiteboard-backend" });
@@ -129,19 +150,20 @@ app.get("/api/boards/:id", (req, res) => {
 
 // Create a new board with a unique ID and return it in the response.
 app.post("/api/boards", async (req, res) => {
-  const name = req.body?.name?.trim();
-
-  if (!name) {
-    res.status(400).json({ message: "Board name is required" });
+  const parsedBody = boardCreateSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
     return;
   }
 
+  const payload = parsedBody.data;
+
   const newBoard = {
     id: createBoardId(),
-    name,
-    owner: req.body?.owner || "unknown",
+    name: payload.name,
+    owner: payload.owner?.trim() || "unknown",
     updatedAt: new Date().toISOString(),
-    content: normalizeContent(req.body?.content),
+    content: normalizeContent(payload.content),
   };
 
   boardStore.unshift(newBoard);
@@ -162,21 +184,21 @@ app.put("/api/boards/:id", async (req, res) => {
     return;
   }
 
-  // Validate that the new name is not empty if provided in the request body.
-  const nextName = req.body?.name?.trim();
-  if (nextName !== undefined && !nextName) {
-    res.status(400).json({ message: "Board name cannot be empty" });
+  const parsedBody = boardUpdateSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
     return;
   }
+  const payload = parsedBody.data;
 
   // Update only the fields provided in the request body, and always update the timestamp.
   const currentBoard = boardStore[boardIndex];
   const updatedBoard = {
     ...currentBoard,
-    ...(nextName ? { name: nextName } : {}),
-    ...(req.body?.owner ? { owner: req.body.owner } : {}),
-    ...(req.body?.content
-      ? { content: normalizeContent(req.body.content) }
+    ...(payload.name ? { name: payload.name } : {}),
+    ...(payload.owner ? { owner: payload.owner } : {}),
+    ...(payload.content !== undefined
+      ? { content: normalizeContent(payload.content) }
       : {}),
     updatedAt: new Date().toISOString(),
   };
@@ -209,7 +231,7 @@ app.delete("/api/boards/:id", async (req, res) => {
 });
 
 // Mock AI endpoints return placeholder data for UI integration.
-app.post("/ai/suggestions", (req, res) => {
+app.post("/api/ai/suggestions", (req, res) => {
   res.json({
     data: {
       suggestions: [
@@ -222,7 +244,7 @@ app.post("/ai/suggestions", (req, res) => {
   });
 });
 
-app.post("/ai/summaries", (req, res) => {
+app.post("/api/ai/summaries", (req, res) => {
   res.json({
     data: {
       summary:
@@ -232,7 +254,7 @@ app.post("/ai/summaries", (req, res) => {
   });
 });
 
-app.post("/ai/generate", (req, res) => {
+app.post("/api/ai/generate", (req, res) => {
   res.json({
     data: {
       content:

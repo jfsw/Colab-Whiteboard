@@ -27,4 +27,4 @@ export {
   resolveMarqueeSelection,
   hitSelectionTarget,
 } from "./selectTool";
-export { getEntityBounds, normalizeRect } from "./entityMath";
+export { getEntityBounds, normalizeRect, hitEntity } from "./entityMath";

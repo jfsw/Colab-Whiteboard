@@ -7,6 +7,7 @@ import { useCommandHistory } from "./useCommandHistory";
 import {
   cloneDocumentState,
   createEmptyDocumentState,
+  removeEntities,
 } from "../model/documentState";
 import { renderWhiteboardScene } from "../canvas/rendering";
 import { usePointerInteractions } from "./usePointerInteractions";
@@ -55,6 +56,7 @@ export const useWhiteboardCanvas = ({
   const panRef = useRef(null);
   const moveSelectionRef = useRef(null);
   const resizeRef = useRef(null);
+  const eraserRef = useRef(null);
 
   const [pathString, setPathString] = useState("");
   const [brushColor, setBrushColor] = useState("#000000");
@@ -76,9 +78,11 @@ export const useWhiteboardCanvas = ({
     stickyColor: "#ffd966",
     stickySize: "M",
     fileAction: "Image",
+    eraserSize: 16,
   });
 
-  const history = useCommandHistory();
+  const { canUndo, canRedo, push, popUndo, popRedo, reset } =
+    useCommandHistory();
 
   const promptForEntityText = useCallback((entity, isNew = false) => {
     if (entity.kind !== "text" && entity.kind !== "sticky") {
@@ -108,6 +112,7 @@ export const useWhiteboardCanvas = ({
   const popupTools = [
     "brush",
     "highlighter",
+    "eraser",
     "shape",
     "line",
     "text",
@@ -154,11 +159,19 @@ export const useWhiteboardCanvas = ({
       selectionIds: selectionRef.current,
       draft: draftRef.current,
       marquee: marqueeRef.current,
+      eraserPreview: eraserRef.current,
     });
   }, []);
 
   const scheduleRender = useCallback(() => {
-    renderScene();
+    if (renderRafRef.current !== null) {
+      return;
+    }
+
+    renderRafRef.current = window.requestAnimationFrame(() => {
+      renderRafRef.current = null;
+      renderScene();
+    });
   }, [renderScene]);
 
   const replaceDocumentState = useCallback(
@@ -170,11 +183,12 @@ export const useWhiteboardCanvas = ({
       panRef.current = null;
       moveSelectionRef.current = null;
       resizeRef.current = null;
+      eraserRef.current = null;
       setSelectedEntityIds([]);
-      history.reset();
+      reset();
       scheduleRender();
     },
-    [history, scheduleRender],
+    [reset, scheduleRender],
   );
 
   const commitDocument = useCallback(
@@ -185,18 +199,18 @@ export const useWhiteboardCanvas = ({
       // Store immutable before/after snapshots so undo/redo can restore exact states.
       const afterSnapshot = cloneDocumentState(nextDocument);
       documentRef.current = afterSnapshot;
-      history.push({
+      push({
         before: beforeSnapshot,
         after: afterSnapshot,
       });
       onDocumentChange(afterSnapshot);
       scheduleRender();
     },
-    [history, onDocumentChange, scheduleRender],
+    [onDocumentChange, push, scheduleRender],
   );
 
   const undo = useCallback(() => {
-    const entry = history.popUndo();
+    const entry = popUndo();
     if (!entry) {
       return;
     }
@@ -206,10 +220,10 @@ export const useWhiteboardCanvas = ({
     setSelectedEntityIds([]);
     onDocumentChange(documentRef.current);
     scheduleRender();
-  }, [history, onDocumentChange, scheduleRender]);
+  }, [onDocumentChange, popUndo, scheduleRender]);
 
   const redo = useCallback(() => {
-    const entry = history.popRedo();
+    const entry = popRedo();
     if (!entry) {
       return;
     }
@@ -219,7 +233,7 @@ export const useWhiteboardCanvas = ({
     setSelectedEntityIds([]);
     onDocumentChange(documentRef.current);
     scheduleRender();
-  }, [history, onDocumentChange, scheduleRender]);
+  }, [onDocumentChange, popRedo, scheduleRender]);
 
   const zoomToScreenPoint = useCallback(
     (screenPoint, zoomFactor) => {
@@ -325,6 +339,7 @@ export const useWhiteboardCanvas = ({
       window.removeEventListener("resize", setupCanvas);
       if (renderRafRef.current) {
         window.cancelAnimationFrame(renderRafRef.current);
+        renderRafRef.current = null;
       }
     };
   }, [setupCanvas]);
@@ -347,6 +362,22 @@ export const useWhiteboardCanvas = ({
       if (mod && ((key === "z" && event.shiftKey) || key === "y")) {
         event.preventDefault();
         redo();
+        return;
+      }
+
+      if (
+        (key === "delete" || key === "backspace") &&
+        selectionRef.current.length
+      ) {
+        event.preventDefault();
+        const beforeSnapshot = cloneDocumentState(documentRef.current);
+        const nextDocument = removeEntities(
+          documentRef.current,
+          selectionRef.current,
+        );
+        selectionRef.current = [];
+        setSelectedEntityIds([]);
+        commitDocument(nextDocument, beforeSnapshot);
       }
     };
 
@@ -354,7 +385,7 @@ export const useWhiteboardCanvas = ({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [redo, undo]);
+  }, [commitDocument, redo, undo]);
 
   useEffect(() => {
     scheduleRender();
@@ -388,6 +419,7 @@ export const useWhiteboardCanvas = ({
     panRef,
     moveSelectionRef,
     resizeRef,
+    eraserRef,
   });
 
   return {
@@ -406,8 +438,8 @@ export const useWhiteboardCanvas = ({
     showPopup,
     aiChatbotOpen,
     toolOptions,
-    canUndo: history.canUndo,
-    canRedo: history.canRedo,
+    canUndo,
+    canRedo,
     zoomLevel,
     setBrushColor,
     setBrushSize,

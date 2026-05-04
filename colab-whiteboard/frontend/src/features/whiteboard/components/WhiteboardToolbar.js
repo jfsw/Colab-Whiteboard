@@ -1,42 +1,17 @@
 import React from "react";
-import {
-  Bot,
-  MousePointer2,
-  Highlighter,
-  PencilLine,
-  Square,
-  MoveRight,
-  ALargeSmall,
-  StickyNote,
-  FilePlusCorner,
-  Undo,
-  Redo,
-} from "lucide-react";
+import { Bot, Undo, Redo } from "lucide-react";
 import Slider from "@mui/material/Slider";
-
-const TOOL_BUTTONS = [
-  { id: "select", title: "Select", Icon: MousePointer2 },
-  { id: "highlighter", title: "Highlighter", Icon: Highlighter },
-  { id: "brush", title: "Brush", Icon: PencilLine },
-  { id: "shape", title: "Shapes", Icon: Square },
-  { id: "line", title: "Line", Icon: MoveRight },
-  { id: "text", title: "Text", Icon: ALargeSmall },
-  { id: "sticky", title: "Sticky note", Icon: StickyNote },
-  { id: "file", title: "File", Icon: FilePlusCorner },
-];
-
-const SHAPE_OPTIONS = ["rectangle", "ellipse", "triangle", "arrow"];
-const LINE_STYLE_OPTIONS = ["solid", "dashed", "dotted"];
-const LINE_ARROW_OPTIONS = ["none", "start", "end", "both"];
-const TEXT_SIZE_OPTIONS = [14, 18, 24, 32];
-const TEXT_WEIGHT_OPTIONS = ["regular", "bold", "italic"];
-const TEXT_ALIGN_OPTIONS = ["left", "center", "right"];
-const STICKY_SIZE_OPTIONS = ["S", "M", "L"];
-const FILE_ACTIONS = [
-  { label: "Image", title: "Upload image" },
-  { label: "PDF", title: "Upload PDF" },
-  { label: "Link", title: "Attach link" },
-];
+import {
+  FILE_ACTIONS,
+  LINE_ARROW_OPTIONS,
+  LINE_STYLE_OPTIONS,
+  SHAPE_OPTIONS,
+  STICKY_SIZE_OPTIONS,
+  TEXT_ALIGN_OPTIONS,
+  TEXT_SIZE_OPTIONS,
+  TEXT_WEIGHT_OPTIONS,
+  TOOL_BUTTONS,
+} from "./toolbarConfig";
 
 const getSliderValue = (value) => (Array.isArray(value) ? value[0] : value);
 
@@ -78,6 +53,7 @@ const WhiteboardToolbar = ({
     stickyColor,
     stickySize,
     fileAction,
+    eraserSize,
   } = toolOptions;
   const isClosingShellWithVisibleContent =
     panelShellMode === "closed" &&
@@ -189,6 +165,20 @@ const WhiteboardToolbar = ({
   );
 
   const renderBrushControls = () => renderPaintControls();
+
+  const renderEraserControls = () => (
+    <div className="popup-controls popup-controls--compact">
+      <span className="popup-label">Size</span>
+      {renderSliderControl({
+        value: eraserSize,
+        onChange: (value) => onToolOptionChange("eraserSize", value),
+        min: 6,
+        max: 48,
+        step: 2,
+        ariaLabel: "Eraser size",
+      })}
+    </div>
+  );
 
   const renderHighlighterControls = () =>
     renderPaintControls({ isHighlighter: true });
@@ -324,6 +314,7 @@ const WhiteboardToolbar = ({
   const popupRenderers = {
     highlighter: renderHighlighterControls,
     brush: renderBrushControls,
+    eraser: renderEraserControls,
     shape: renderShapeControls,
     line: renderLineControls,
     text: renderTextControls,

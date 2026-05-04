@@ -2,9 +2,11 @@ import { useCallback, useState } from "react";
 import {
   addEntity,
   cloneDocumentState,
+  removeEntities,
   resizeEntity,
   translateEntities,
 } from "../model/documentState";
+import { clampSize, pointInRect } from "./pointerUtils";
 import {
   appendBrushPoint,
   appendHighlighterPoint,
@@ -27,18 +29,21 @@ import {
   updateLineDraft,
   updateMarqueeDraft,
   updateShapeDraft,
+  hitEntity,
 } from "../tools";
 import { getResizeHandleRect } from "../canvas/rendering";
 
-// clamps the size of an entity to a minimum value
-const clampSize = (value) => Math.max(value, 8);
+const ERASABLE_KINDS = new Set(["stroke", "line", "shape", "rect"]);
 
-// check if a point is within a rectangle, used for hit testing selection and resize handles
-const pointInRect = (point, rect) =>
-  point.x >= rect.x &&
-  point.x <= rect.x + rect.width &&
-  point.y >= rect.y &&
-  point.y <= rect.y + rect.height;
+const collectEraseIdsAtPoint = (documentState, point, radius) =>
+  documentState.order.filter((entityId) => {
+    const entity = documentState.entitiesById[entityId];
+    if (!entity || !ERASABLE_KINDS.has(entity.kind)) {
+      return false;
+    }
+
+    return hitEntity(entity, point, radius);
+  });
 
 export const usePointerInteractions = ({
   activeTool,
@@ -59,6 +64,7 @@ export const usePointerInteractions = ({
   panRef,
   moveSelectionRef,
   resizeRef,
+  eraserRef,
 }) => {
   const [isPanning, setIsPanning] = useState(false);
   const [isMovingSelection, setIsMovingSelection] = useState(false);
@@ -71,10 +77,11 @@ export const usePointerInteractions = ({
     moveSelectionRef.current = null;
     panRef.current = null;
     resizeRef.current = null;
+    eraserRef.current = null;
     setIsPanning(false);
     setIsMovingSelection(false);
     setIsResizingSelection(false);
-  }, [draftRef, marqueeRef, moveSelectionRef, panRef, resizeRef]);
+  }, [draftRef, eraserRef, marqueeRef, moveSelectionRef, panRef, resizeRef]);
 
   const startDrawing = useCallback(
     (event) => {
@@ -92,6 +99,30 @@ export const usePointerInteractions = ({
       }
 
       if (event.button !== 0) {
+        return;
+      }
+
+      if (activeTool === "eraser") {
+        const eraseRadius = Math.max(3, (toolOptions.eraserSize || 12) / 2);
+        const beforeDocument = cloneDocumentState(documentRef.current);
+        const eraseIds = collectEraseIdsAtPoint(
+          documentRef.current,
+          worldPoint,
+          eraseRadius,
+        );
+
+        if (eraseIds.length) {
+          documentRef.current = removeEntities(documentRef.current, eraseIds);
+        }
+
+        eraserRef.current = {
+          point: worldPoint,
+          radius: eraseRadius,
+          beforeDocument,
+          hasChanged: eraseIds.length > 0,
+          erasedIdSet: new Set(eraseIds),
+        };
+        scheduleRender();
         return;
       }
 
@@ -211,6 +242,7 @@ export const usePointerInteractions = ({
       moveSelectionRef,
       panRef,
       resizeRef,
+      eraserRef,
       scheduleRender,
       selectionRef,
       setSelectedEntityIds,
@@ -235,6 +267,26 @@ export const usePointerInteractions = ({
           y: panRef.current.startViewport.y + deltaY,
         };
         scheduleRender();
+        return;
+      }
+
+      if (eraserRef.current) {
+        const eraseRadius = Math.max(3, (toolOptions.eraserSize || 12) / 2);
+        eraserRef.current.point = worldPoint;
+        eraserRef.current.radius = eraseRadius;
+        const eraseIds = collectEraseIdsAtPoint(
+          documentRef.current,
+          worldPoint,
+          eraseRadius,
+        ).filter((id) => !eraserRef.current.erasedIdSet.has(id));
+
+        if (eraseIds.length) {
+          eraseIds.forEach((id) => eraserRef.current.erasedIdSet.add(id));
+          eraserRef.current.hasChanged = true;
+          documentRef.current = removeEntities(documentRef.current, eraseIds);
+          scheduleRender();
+        }
+
         return;
       }
 
@@ -335,8 +387,10 @@ export const usePointerInteractions = ({
       moveSelectionRef,
       panRef,
       resizeRef,
+      eraserRef,
       scheduleRender,
       toWorldPoint,
+      toolOptions.eraserSize,
       viewportRef,
     ],
   );
@@ -355,6 +409,16 @@ export const usePointerInteractions = ({
       }
       resizeRef.current = null;
       setIsResizingSelection(false);
+      scheduleRender();
+      return;
+    }
+
+    if (eraserRef.current) {
+      const { beforeDocument, hasChanged } = eraserRef.current;
+      if (hasChanged) {
+        commitDocument(documentRef.current, beforeDocument);
+      }
+      eraserRef.current = null;
       scheduleRender();
       return;
     }
@@ -425,6 +489,7 @@ export const usePointerInteractions = ({
     panRef,
     promptForEntityText,
     resizeRef,
+    eraserRef,
     scheduleRender,
     selectionRef,
     setSelectedEntityIds,

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import "../styles/Whiteboard.css";
 import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardCanvas";
+import { useBoardAutosave } from "../features/whiteboard/hooks/useBoardAutosave";
 import { WhiteboardToolbar } from "../features/whiteboard/components";
 import { useToolbarMotion } from "../features/whiteboard/hooks/useToolbarMotion";
 import { boardsService } from "../services/boardsService";
@@ -18,6 +19,7 @@ import {
 const POPUP_TOOLS = [
   "brush",
   "highlighter",
+  "eraser",
   "shape",
   "line",
   "text",
@@ -58,11 +60,14 @@ const Whiteboard = () => {
   const boardId = searchParams.get("boardId") || "";
   const [isBoardLoading, setIsBoardLoading] = useState(Boolean(boardId));
   const [loadError, setLoadError] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [isBoardSaving, setIsBoardSaving] = useState(false);
-  const saveQueueRef = useRef(Promise.resolve());
   const isBoardReadyRef = useRef(false);
-  const activeBoardIdRef = useRef(boardId);
+  const {
+    isSaving: isBoardSaving,
+    saveError,
+    setSaveError,
+    resetAutosave,
+    enqueueSave,
+  } = useBoardAutosave({ boardId });
 
   const {
     shellMode,
@@ -114,35 +119,21 @@ const Whiteboard = () => {
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
     panelPhase: phase,
-    onDocumentChange: useCallback((nextDocumentState) => {
-      const currentBoardId = activeBoardIdRef.current;
-      if (!currentBoardId || !isBoardReadyRef.current) {
-        return;
-      }
+    onDocumentChange: useCallback(
+      (nextDocumentState) => {
+        if (!boardId || !isBoardReadyRef.current) {
+          return;
+        }
 
-      const documentSnapshot = cloneDocumentState(nextDocumentState);
-      saveQueueRef.current = saveQueueRef.current
-        .then(async () => {
-          setIsBoardSaving(true);
-          await boardsService.update(currentBoardId, {
-            content: { documentState: documentSnapshot },
-          });
-          setSaveError("");
-        })
-        .catch((error) => {
-          setSaveError(
-            error instanceof Error ? error.message : "Failed to save board",
-          );
-        })
-        .finally(() => {
-          setIsBoardSaving(false);
-        });
-    }, []),
+        const documentSnapshot = cloneDocumentState(nextDocumentState);
+        enqueueSave(documentSnapshot);
+      },
+      [boardId, enqueueSave],
+    ),
   });
 
   useEffect(() => {
-    activeBoardIdRef.current = boardId;
-    saveQueueRef.current = Promise.resolve();
+    resetAutosave();
     setLoadError("");
     setSaveError("");
 
@@ -194,7 +185,7 @@ const Whiteboard = () => {
     return () => {
       cancelled = true;
     };
-  }, [boardId, replaceDocumentState]);
+  }, [boardId, replaceDocumentState, resetAutosave, setSaveError]);
 
   const panelIntentMode = getPanelIntentMode(activeTool, aiChatbotOpen);
 

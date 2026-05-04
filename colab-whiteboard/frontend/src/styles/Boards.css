@@ -105,6 +105,138 @@
   overflow-y: auto;
 }
 
+.boards-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.boards-list-popup {
+  --boards-popup-preview-height: 192px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    max-height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.boards-list-popup--open {
+  max-height: var(--boards-popup-preview-height);
+  opacity: 1;
+}
+
+.boards-list-popup-card {
+  position: relative;
+  height: var(--boards-popup-preview-height);
+  border: 1px solid var(--border-soft);
+  border-bottom: none;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background-color: var(--color-paper);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  transform: translateY(14px);
+  background-size: 100%;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    background-size 160ms ease;
+}
+
+.boards-list-popup--open .boards-list-popup-card {
+  transform: translateY(0);
+}
+
+.boards-list-popup-card-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(255, 255, 255, 0.03) 34%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+}
+
+.boards-list-popup-card-content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 16px;
+  box-sizing: border-box;
+}
+
+/* Scale controls shown over the popup preview so users can zoom in/out */
+.boards-list-popup-scale-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border-soft);
+  padding: 6px 8px;
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.boards-list-item:hover .boards-list-popup-scale-controls,
+.boards-list-item:focus-within .boards-list-popup-scale-controls {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.boards-list-popup-scale-controls button {
+  min-width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-soft);
+  background: var(--color-paper);
+  color: var(--color-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boards-list-popup-scale-value {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.boards-list-popup-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.boards-list-popup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .boards-list-selection-status {
   align-self: flex-start;
   border: 1px solid var(--border-soft);
@@ -120,24 +252,33 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  padding: 0;
   min-height: 140px;
   background: var(--color-paper);
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.06);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-start;
   cursor: pointer;
+  /* use a CSS variable for vertical transforms so we avoid layout reflow */
+  --boards-translate-y: 0px;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(var(--boards-translate-y));
+}
+
+/* When the popup preview above a card is open, the card should show
+   square top corners so the popup and card visually join. */
+.boards-list-item--popup-open .boards-list-card {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
 .boards-list-card:hover {
-  transform: translateY(-1px);
+  /* small lift on hover */
   box-shadow: 0 8px 18px rgba(15, 23, 42, 0.09);
 }
 
@@ -156,10 +297,12 @@
 .boards-list-card-content {
   position: relative;
   z-index: 2;
+  padding: 18px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 16px;
+  flex: 1;
 }
 
 .boards-list-preview {

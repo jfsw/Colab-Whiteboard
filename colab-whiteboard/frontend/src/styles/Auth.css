@@ -32,13 +32,7 @@
   left: 0;
   display: flex;
   align-items: stretch;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.06),
-      rgba(255, 255, 255, 0.02)
-    ),
-    var(--color-ink-soft);
+  background-color: var(--color-ink-soft);
   color: var(--color-paper);
 }
 
@@ -229,11 +223,7 @@
   flex-direction: column;
   justify-content: flex-start;
   gap: 28px;
-  background: linear-gradient(
-    180deg,
-    var(--color-paper),
-    var(--color-paper-soft)
-  );
+  background-color: var(--color-paper);
   color: var(--color-text);
   overflow-y: auto;
   transition:

@@ -213,22 +213,22 @@
   transition:
     background-color 0.32s ease,
     color 0.32s ease;
+}
 
-  &:active {
-    background-color: var(--color-paper-muted);
-  }
+.toolbar-btn:active {
+  background-color: var(--color-paper-muted);
+}
 
-  &:last-child {
-    border-right: none;
-  }
+.toolbar-btn:last-child {
+  border-right: none;
+}
 
-  svg {
-    transition: transform 0.3s ease;
-  }
+.toolbar-btn svg {
+  transition: transform 0.3s ease;
+}
 
-  &:hover svg {
-    transform: scale(1.15);
-  }
+.toolbar-btn:hover svg {
+  transform: scale(1.15);
 }
 
 .toolbar-btn:disabled {
