@@ -387,19 +387,6 @@ const Boards = () => {
             role="list"
             aria-label="Boards"
           >
-            {selectedBoardIds.length > 0 ? (
-              <div className="boards-list-selection-status" aria-live="polite">
-                Selected {selectedBoardIds.length}/{boards.length}
-              </div>
-            ) : null}
-            {selectionError ? (
-              <div
-                className="boards-content-state boards-content-state--error"
-                role="alert"
-              >
-                {selectionError}
-              </div>
-            ) : null}
             {displayedBoards.map((board) =>
               (() => {
                 const previewBackground = boardPreviewById[board.id] || "";
@@ -529,53 +516,68 @@ const Boards = () => {
             ) : null}
           </div>
         ) : null}
-        {isDeleteConfirmOpen ? (
-          <div
-            className="boards-modal-overlay"
-            role="presentation"
-            onClick={handleCancelDeleteSelectedBoards}
-          >
-            <div
-              className="boards-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="boards-delete-modal-title"
-              aria-describedby="boards-delete-modal-description"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <h3 id="boards-delete-modal-title" className="boards-modal-title">
-                Delete selected boards?
-              </h3>
-              <p
-                id="boards-delete-modal-description"
-                className="boards-modal-description"
-              >
-                You are about to delete {selectedBoardIds.length} selected{" "}
-                {selectedBoardIds.length === 1 ? "board" : "boards"}. This
-                action cannot be undone.
-              </p>
-              <div className="boards-modal-actions">
-                <button
-                  type="button"
-                  className="boards-modal-button"
-                  onClick={handleCancelDeleteSelectedBoards}
-                  disabled={isDeletingBoards}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="boards-modal-button boards-modal-button--danger"
-                  onClick={handleConfirmDeleteSelectedBoards}
-                  disabled={isDeletingBoards}
-                >
-                  {isDeletingBoards ? "Deleting..." : "Delete"}
-                </button>
-              </div>
+        {selectedBoardIds.length > 0 ? (
+          <div className="boards-bottom-status-bar">
+            <div className="boards-list-selection-status" aria-live="polite">
+              Selected {selectedBoardIds.length}/{boards.length}
             </div>
+            {selectionError ? (
+              <div
+                className="boards-content-state boards-content-state--error boards-bottom-status-error"
+                role="alert"
+              >
+                {selectionError}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
+      {isDeleteConfirmOpen ? (
+        <div
+          className="boards-modal-overlay"
+          role="presentation"
+          onClick={handleCancelDeleteSelectedBoards}
+        >
+          <div
+            className="boards-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="boards-delete-modal-title"
+            aria-describedby="boards-delete-modal-description"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="boards-delete-modal-title" className="boards-modal-title">
+              Delete selected boards?
+            </h3>
+            <p
+              id="boards-delete-modal-description"
+              className="boards-modal-description"
+            >
+              You are about to delete {selectedBoardIds.length} selected{" "}
+              {selectedBoardIds.length === 1 ? "board" : "boards"}. This action
+              cannot be undone.
+            </p>
+            <div className="boards-modal-actions">
+              <button
+                type="button"
+                className="boards-modal-button"
+                onClick={handleCancelDeleteSelectedBoards}
+                disabled={isDeletingBoards}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="boards-modal-button boards-modal-button--danger"
+                onClick={handleConfirmDeleteSelectedBoards}
+                disabled={isDeletingBoards}
+              >
+                {isDeletingBoards ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };
