@@ -5,10 +5,14 @@
   "packageManager": "pnpm@9.15.4",
   "scripts": {
     "setup": "corepack pnpm install",
+    "dev": "concurrently \"corepack pnpm --filter colab-whiteboard-backend dev\" \"corepack pnpm --filter colab-whiteboard start\"",
     "frontend:start": "corepack pnpm --filter colab-whiteboard start",
     "frontend:build": "corepack pnpm --filter colab-whiteboard build",
     "frontend:test": "corepack pnpm --filter colab-whiteboard test",
     "backend:dev": "corepack pnpm --filter colab-whiteboard-backend dev",
     "backend:start": "corepack pnpm --filter colab-whiteboard-backend start"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
   }
 }
