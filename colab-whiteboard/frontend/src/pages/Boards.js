@@ -54,6 +54,8 @@ const Boards = () => {
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState("");
   const [isRenamingBoard, setIsRenamingBoard] = useState(false);
+  const [boardActionError, setBoardActionError] = useState("");
+  const [sharedBoardId, setSharedBoardId] = useState("");
   const [boardsError, setBoardsError] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const previewCacheRef = useRef(new Map());
@@ -181,6 +183,34 @@ const Boards = () => {
       );
     } finally {
       setIsRenamingBoard(false);
+    }
+  };
+
+  const handleDuplicateBoard = async (event, boardId) => {
+    event.stopPropagation();
+    setBoardActionError("");
+    try {
+      await boardsService.duplicate(boardId);
+      await loadBoards();
+    } catch (error) {
+      setBoardActionError(
+        error instanceof Error ? error.message : "Failed to duplicate board",
+      );
+    }
+  };
+
+  const handleCreateShareLink = async (event, boardId) => {
+    event.stopPropagation();
+    setBoardActionError("");
+    try {
+      const response = await boardsService.createShareLink(boardId);
+      const shareUrl = `${window.location.origin}${response.data.path}`;
+      await navigator.clipboard?.writeText(shareUrl);
+      setSharedBoardId(boardId);
+    } catch (error) {
+      setBoardActionError(
+        error instanceof Error ? error.message : "Failed to create share link",
+      );
     }
   };
 
@@ -415,6 +445,11 @@ const Boards = () => {
         />
       </div>
       <div className="boards-inner-container">
+        {boardActionError ? (
+          <div className="boards-content-state boards-content-state--error" role="alert">
+            {boardActionError}
+          </div>
+        ) : null}
         {isBoardsLoading ? (
           <div className="boards-content-state">Loading boards...</div>
         ) : null}
@@ -552,6 +587,33 @@ const Boards = () => {
                             <MousePointer2 size={14} />
                             <span>Right click selects</span>
                           </span>
+                        </div>
+                        <div
+                          className="boards-list-card-actions"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className="boards-card-action"
+                            onClick={(event) =>
+                              handleDuplicateBoard(event, board.id)
+                            }
+                          >
+                            Duplicate
+                          </button>
+                          {board.role === "owner" ? (
+                            <button
+                              type="button"
+                              className="boards-card-action"
+                              onClick={(event) =>
+                                handleCreateShareLink(event, board.id)
+                              }
+                            >
+                              {sharedBoardId === board.id
+                                ? "Link copied"
+                                : "Share link"}
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                     </article>

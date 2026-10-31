@@ -120,9 +120,14 @@ export const createWhiteboardClipPath = ({
   height,
   toolbarWidth = 0,
   toolbarHeight = 0,
+  headerWidth = 0,
+  headerHeight = 0,
+  minimapWidth = 0,
+  minimapHeight = 0,
   strokeWidth = 5,
   borderRadius = 20,
   toolbarMargin = 10,
+  headerMargin = 10,
 }) => {
   const { inset, left, top, right, bottom } = createInsetBounds({
     width,
@@ -141,17 +146,75 @@ export const createWhiteboardClipPath = ({
   const notchRight = toolbarWidth + toolbarMargin + inset;
   // Half-stroke overlap prevents thin background seams from anti-aliasing.
   const notchOverlap = Math.ceil(inset);
-
-  return createNotchedRoundedRectPath({
+  const toolbarNotchRight = notchRight - notchOverlap;
+  const radius = normalizeRadius({
     left,
     top,
     right,
     bottom,
-    notchRight,
-    notchTop,
-    notchOverlap,
     borderRadius,
   });
+  const headerNotchLeft = clamp(
+    right - headerWidth - headerMargin - inset,
+    left + radius * 2,
+    right - radius * 2,
+  );
+  const headerNotchBottom = clamp(
+    top + headerHeight + headerMargin + inset,
+    top + radius * 2,
+    bottom - radius,
+  );
+  const headerNotchRadius = clamp(
+    radius,
+    0,
+    Math.min((right - headerNotchLeft) / 2, (headerNotchBottom - top) / 2),
+  );
+  const toolbarNotchRadius = clamp(
+    radius,
+    0,
+    Math.min((toolbarNotchRight - left) / 2, (bottom - notchTop) / 2),
+  );
+  const minimapNotchLeft = clamp(
+    right - minimapWidth - toolbarMargin - inset,
+    left + radius * 2,
+    right - radius * 2,
+  );
+  const minimapNotchTop = clamp(
+    bottom - minimapHeight - toolbarMargin - inset,
+    top + radius * 2,
+    bottom - radius * 2,
+  );
+  const minimapNotchRadius = clamp(
+    radius,
+    0,
+    Math.min((right - minimapNotchLeft) / 2, (bottom - minimapNotchTop) / 2),
+  );
+
+  return `
+    M ${left + radius} ${top}
+    L ${headerNotchLeft - headerNotchRadius} ${top}
+    Q ${headerNotchLeft} ${top} ${headerNotchLeft} ${top + headerNotchRadius}
+    L ${headerNotchLeft} ${headerNotchBottom - headerNotchRadius}
+    Q ${headerNotchLeft} ${headerNotchBottom} ${headerNotchLeft + headerNotchRadius} ${headerNotchBottom}
+    L ${right - headerNotchRadius} ${headerNotchBottom}
+    Q ${right} ${headerNotchBottom} ${right} ${headerNotchBottom - headerNotchRadius}
+    L ${right} ${minimapNotchTop + minimapNotchRadius}
+    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${right - minimapNotchRadius} ${minimapNotchTop}
+    L ${minimapNotchLeft + minimapNotchRadius} ${minimapNotchTop}
+    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${minimapNotchLeft} ${minimapNotchTop + minimapNotchRadius}
+    L ${minimapNotchLeft} ${bottom - minimapNotchRadius}
+    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${minimapNotchLeft + minimapNotchRadius} ${bottom}
+    L ${toolbarNotchRight + toolbarNotchRadius} ${bottom}
+    L ${toolbarNotchRight + toolbarNotchRadius} ${bottom}
+    A ${toolbarNotchRadius} ${toolbarNotchRadius} 0 0 1 ${toolbarNotchRight} ${bottom - toolbarNotchRadius}
+    L ${toolbarNotchRight} ${notchTop + toolbarNotchRadius}
+    A ${toolbarNotchRadius} ${toolbarNotchRadius} 0 0 0 ${toolbarNotchRight - toolbarNotchRadius} ${notchTop}
+    L ${left + radius} ${notchTop}
+    A ${radius} ${radius} 0 0 1 ${left} ${notchTop - radius}
+    L ${left} ${top + radius}
+    A ${radius} ${radius} 0 0 1 ${left + radius} ${top}
+    Z
+  `;
 };
 
 // Generates a left-inset rounded rectangle used for full-height chatbot layout.
@@ -245,6 +308,65 @@ export const createTopLeftNotchedClipPath = ({
     L ${notchRight} ${top + notchRadius}
     Q ${notchRight} ${top} ${notchRight + notchRadius} ${top}
 
+    Z
+  `;
+};
+
+// Generates a top-right notch for the whiteboard header controls.
+export const createTopRightNotchedClipPath = ({
+  width,
+  height,
+  headerWidth = 0,
+  headerHeight = 0,
+  strokeWidth = 5,
+  borderRadius = 20,
+  headerMargin = 10,
+}) => {
+  const { inset, left, top, right, bottom } = createInsetBounds({
+    width,
+    height,
+    strokeWidth,
+  });
+  const radius = normalizeRadius({
+    left,
+    top,
+    right,
+    bottom,
+    borderRadius,
+  });
+  const notchLeft = clamp(
+    right - headerWidth - headerMargin - inset,
+    left + radius * 2,
+    right - radius * 2,
+  );
+  const notchBottom = clamp(
+    top + headerHeight + headerMargin + inset,
+    top + radius * 2,
+    bottom - radius,
+  );
+  const notchRadius = clamp(
+    radius,
+    0,
+    Math.min((right - notchLeft) / 2, (notchBottom - top) / 2),
+  );
+
+  return `
+    M ${left + radius} ${top}
+    L ${notchLeft - notchRadius} ${top}
+    Q ${notchLeft} ${top} ${notchLeft} ${top + notchRadius}
+
+    L ${notchLeft} ${notchBottom - notchRadius}
+    Q ${notchLeft} ${notchBottom} ${notchLeft + notchRadius} ${notchBottom}
+
+    L ${right - notchRadius} ${notchBottom}
+    Q ${right} ${notchBottom} ${right} ${notchBottom - notchRadius}
+
+    L ${right} ${bottom - radius}
+    A ${radius} ${radius} 0 0 1 ${right - radius} ${bottom}
+    L ${left + radius} ${bottom}
+    A ${radius} ${radius} 0 0 1 ${left} ${bottom - radius}
+    L ${left} ${top + radius}
+    A ${radius} ${radius} 0 0 1 ${left + radius} ${top}
     Z
   `;
 };

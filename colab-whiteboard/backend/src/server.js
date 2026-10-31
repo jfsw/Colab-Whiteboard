@@ -33,22 +33,28 @@ const createEmptyContent = () => ({
 
 const boardCreateSchema = z.object({
   name: z.string().trim().min(1, "Board name is required"),
+  visibility: z.enum(["private", "public"]).default("private"),
   content: z.unknown().optional(),
 });
 
 const boardUpdateSchema = z
   .object({
     name: z.string().trim().min(1, "Board name cannot be empty").optional(),
-    owner: z.string().optional(),
+    visibility: z.enum(["private", "public"]).optional(),
     content: z.unknown().optional(),
   })
   .refine(
     (value) =>
       value.name !== undefined ||
-      value.owner !== undefined ||
+      value.visibility !== undefined ||
       value.content !== undefined,
     { message: "At least one field is required to update board" },
   );
+
+const shareBoardSchema = z.object({
+  email: z.string().trim().email("Enter a valid collaborator email"),
+  role: z.enum(["viewer", "editor"]).default("viewer"),
+});
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
@@ -91,6 +97,16 @@ const normalizeContent = (content) => {
 
 const normalizeBoard = (board) => ({
   ...board,
+  visibility:
+    board?.visibility === "public" ||
+    (!board?.ownerId && board?.visibility === undefined)
+      ? "public"
+      : "private",
+  ownerId: board?.ownerId || "",
+  collaborators: Array.isArray(board?.collaborators)
+    ? board.collaborators
+    : [],
+  shareToken: board?.shareToken || randomBytes(18).toString("hex"),
   content: normalizeContent(board?.content),
 });
 
@@ -235,6 +251,63 @@ const requireAuthentication = (req, res, next) => {
   req.authToken = authenticated.token;
   next();
 };
+
+const isBoardOwner = (board, user) =>
+  board.ownerId
+    ? board.ownerId === user.id
+    : board.owner === user.name;
+
+const getBoardRole = (board, user) => {
+  if (isBoardOwner(board, user)) {
+    return "owner";
+  }
+
+  const collaborator = board.collaborators.find(
+    (entry) => entry.userId === user.id,
+  );
+  if (collaborator) {
+    return collaborator.role;
+  }
+
+  if (board.visibility === "public") {
+    return "viewer";
+  }
+
+  return null;
+};
+
+const requireBoardAccess = (req, res, next) => {
+  const board = boardStore.find((item) => item.id === req.params.id);
+  if (!board) {
+    res.status(404).json({ message: "Board not found" });
+    return;
+  }
+
+  const role = getBoardRole(board, req.authenticatedUser);
+  if (!role) {
+    res.status(403).json({ message: "You do not have access to this board" });
+    return;
+  }
+
+  req.board = board;
+  req.boardRole = role;
+  next();
+};
+
+const requireBoardEditor = (req, res, next) => {
+  if (!["owner", "editor"].includes(req.boardRole)) {
+    res.status(403).json({ message: "Editor access is required" });
+    return;
+  }
+  next();
+};
+
+const getPublicBoard = (board, user) => ({
+  ...board,
+  ownerId: undefined,
+  shareToken: undefined,
+  role: getBoardRole(board, user),
+});
 
 const getWebSocketUser = (token) => {
   const session = token ? authStore.sessions[token] : null;
@@ -392,20 +465,145 @@ app.post("/api/auth/social/:provider", (_req, res) => {
   });
 });
 
-app.get("/api/boards", requireAuthentication, (_req, res) => {
-  res.json({ data: boardStore });
+app.get("/api/boards", requireAuthentication, (req, res) => {
+  const accessibleBoards = boardStore
+    .filter((board) => getBoardRole(board, req.authenticatedUser))
+    .map((board) => getPublicBoard(board, req.authenticatedUser));
+  res.json({ data: accessibleBoards });
 });
 
 // Retrieve a single board by ID, or return 404 if not found.
-app.get("/api/boards/:id", requireAuthentication, (req, res) => {
-  const board = boardStore.find((item) => item.id === req.params.id);
+app.get(
+  "/api/boards/:id",
+  requireAuthentication,
+  requireBoardAccess,
+  (req, res) => {
+    res.json({ data: getPublicBoard(req.board, req.authenticatedUser) });
+  },
+);
 
+app.post(
+  "/api/boards/:id/share",
+  requireAuthentication,
+  requireBoardAccess,
+  async (req, res) => {
+    if (req.boardRole !== "owner") {
+      res.status(403).json({ message: "Only the owner can manage sharing" });
+      return;
+    }
+
+    const parsedBody = shareBoardSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+      return;
+    }
+
+    const user = authStore.users.find(
+      (item) => item.email === normalizeEmail(parsedBody.data.email),
+    );
+
+    app.post(
+      "/api/boards/:id/share-link",
+      requireAuthentication,
+      requireBoardAccess,
+      async (req, res) => {
+        if (req.boardRole !== "owner") {
+          res.status(403).json({ message: "Only the owner can create share links" });
+          return;
+        }
+
+        if (!req.board.shareToken) {
+          req.board.shareToken = randomBytes(18).toString("hex");
+        }
+        await persistBoardStore(boardStore);
+        res.json({
+          data: {
+            token: req.board.shareToken,
+            path: `/share/${req.board.shareToken}`,
+          },
+        });
+      },
+    );
+    if (!user) {
+      res.status(404).json({ message: "No account exists for that email" });
+      return;
+    }
+
+    req.board.collaborators = [
+      ...req.board.collaborators.filter((entry) => entry.userId !== user.id),
+      { userId: user.id, name: user.name, email: user.email, role: parsedBody.data.role },
+    ];
+    await persistBoardStore(boardStore);
+    res.json({ data: getPublicBoard(req.board, req.authenticatedUser) });
+  },
+);
+
+app.delete(
+  "/api/boards/:id/share/:userId",
+  requireAuthentication,
+  requireBoardAccess,
+  async (req, res) => {
+    if (req.boardRole !== "owner") {
+      res.status(403).json({ message: "Only the owner can manage sharing" });
+      return;
+    }
+
+    req.board.collaborators = req.board.collaborators.filter(
+      (entry) => entry.userId !== req.params.userId,
+    );
+    await persistBoardStore(boardStore);
+    res.status(204).send();
+  },
+);
+
+app.post(
+  "/api/boards/:id/duplicate",
+  requireAuthentication,
+  requireBoardAccess,
+  async (req, res) => {
+    const duplicate = normalizeBoard({
+      id: createBoardId(),
+      name: `${req.board.name} copy`,
+      owner: req.authenticatedUser.name,
+      ownerId: req.authenticatedUser.id,
+      visibility: "private",
+      collaborators: [],
+      content: req.board.content,
+      updatedAt: new Date().toISOString(),
+    });
+    boardStore.unshift(duplicate);
+    await persistBoardStore(boardStore);
+    res.status(201).json({
+      data: getPublicBoard(duplicate, req.authenticatedUser),
+    });
+  },
+);
+
+app.get("/api/boards/share/:token", requireAuthentication, (req, res) => {
+  const board = boardStore.find((item) => item.shareToken === req.params.token);
   if (!board) {
-    res.status(404).json({ message: "Board not found" });
+    res.status(404).json({ message: "Share link is invalid or expired" });
     return;
   }
 
-  res.json({ data: board });
+  board.collaborators = [
+    ...board.collaborators.filter(
+      (entry) => entry.userId !== req.authenticatedUser.id,
+    ),
+    {
+      userId: req.authenticatedUser.id,
+      name: req.authenticatedUser.name,
+      email: req.authenticatedUser.email,
+      role: "viewer",
+    },
+  ];
+  persistBoardStore(boardStore)
+    .then(() =>
+      res.json({ data: getPublicBoard(board, req.authenticatedUser) }),
+    )
+    .catch(() =>
+      res.status(500).json({ message: "Failed to accept share link" }),
+    );
 });
 
 // Create a new board with a unique ID and return it in the response.
@@ -422,6 +620,9 @@ app.post("/api/boards", requireAuthentication, async (req, res) => {
     id: createBoardId(),
     name: payload.name,
     owner: req.authenticatedUser.name,
+    ownerId: req.authenticatedUser.id,
+    visibility: payload.visibility,
+    collaborators: [],
     updatedAt: new Date().toISOString(),
     content: normalizeContent(payload.content),
   };
@@ -429,7 +630,9 @@ app.post("/api/boards", requireAuthentication, async (req, res) => {
   boardStore.unshift(newBoard);
   try {
     await persistBoardStore(boardStore);
-    res.status(201).json({ data: newBoard });
+    res
+      .status(201)
+      .json({ data: getPublicBoard(newBoard, req.authenticatedUser) });
   } catch (error) {
     console.error("Failed to persist new board:", error);
     res.status(500).json({ message: "Failed to save board" });
@@ -437,12 +640,13 @@ app.post("/api/boards", requireAuthentication, async (req, res) => {
 });
 
 // Update an existing board's name and/or owner, or return 404 if not found.
-app.put("/api/boards/:id", requireAuthentication, async (req, res) => {
+app.put(
+  "/api/boards/:id",
+  requireAuthentication,
+  requireBoardAccess,
+  requireBoardEditor,
+  async (req, res) => {
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
-  if (boardIndex === -1) {
-    res.status(404).json({ message: "Board not found" });
-    return;
-  }
 
   const parsedBody = boardUpdateSchema.safeParse(req.body ?? {});
   if (!parsedBody.success) {
@@ -456,7 +660,7 @@ app.put("/api/boards/:id", requireAuthentication, async (req, res) => {
   const updatedBoard = {
     ...currentBoard,
     ...(payload.name ? { name: payload.name } : {}),
-    ...(payload.owner ? { owner: payload.owner } : {}),
+    ...(payload.visibility ? { visibility: payload.visibility } : {}),
     ...(payload.content !== undefined
       ? { content: normalizeContent(payload.content) }
       : {}),
@@ -466,14 +670,25 @@ app.put("/api/boards/:id", requireAuthentication, async (req, res) => {
   boardStore[boardIndex] = updatedBoard;
   try {
     await persistBoardStore(boardStore);
-    res.json({ data: updatedBoard });
+    res.json({
+      data: getPublicBoard(updatedBoard, req.authenticatedUser),
+    });
   } catch (error) {
     console.error("Failed to persist updated board:", error);
     res.status(500).json({ message: "Failed to save board" });
   }
-});
+  },
+);
 
-app.delete("/api/boards/:id", requireAuthentication, async (req, res) => {
+app.delete(
+  "/api/boards/:id",
+  requireAuthentication,
+  requireBoardAccess,
+  async (req, res) => {
+  if (req.boardRole !== "owner") {
+    res.status(403).json({ message: "Only the owner can delete this board" });
+    return;
+  }
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
   if (boardIndex === -1) {
     res.status(404).json({ message: "Board not found" });
@@ -488,7 +703,8 @@ app.delete("/api/boards/:id", requireAuthentication, async (req, res) => {
     console.error("Failed to persist deleted board:", error);
     res.status(500).json({ message: "Failed to save board" });
   }
-});
+  },
+);
 
 // Mock AI endpoints return placeholder data for UI integration.
 app.post("/api/ai/suggestions", (req, res) => {
@@ -537,8 +753,9 @@ httpServer.on("upgrade", (request, socket, head) => {
   const token = requestUrl.searchParams.get("token") || "";
   const user = getWebSocketUser(token);
   const board = boardStore.find((item) => item.id === boardId);
+  const role = board ? getBoardRole(board, user) : null;
 
-  if (!user || !board) {
+  if (!user || !board || !role) {
     socket.destroy();
     return;
   }
@@ -547,6 +764,7 @@ httpServer.on("upgrade", (request, socket, head) => {
     client.boardId = boardId;
     client.user = user;
     client.userId = user.id;
+    client.role = role;
     webSocketServer.emit("connection", client, request);
   });
 });
@@ -616,6 +834,16 @@ webSocketServer.on("connection", (client) => {
     }
 
     if (message.type !== "document") {
+      return;
+    }
+
+    if (!["owner", "editor"].includes(client.role)) {
+      client.send(
+        JSON.stringify({
+          type: "error",
+          message: "Viewer access cannot edit this board",
+        }),
+      );
       return;
     }
 

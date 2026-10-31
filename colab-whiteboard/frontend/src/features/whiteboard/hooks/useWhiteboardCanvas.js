@@ -42,6 +42,8 @@ export const useWhiteboardCanvas = ({
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
   const toolbarRef = useRef(null);
+  const headerRef = useRef(null);
+  const minimapRef = useRef(null);
   const auxPanelRef = useRef(null);
   const contextRef = useRef(null);
   const clipPathRef = useRef(null);
@@ -301,10 +303,46 @@ export const useWhiteboardCanvas = ({
     [getMousePos, zoomToScreenPoint],
   );
 
+  const zoomIn = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      zoomToScreenPoint(
+        { x: canvas.width / 2, y: canvas.height / 2 },
+        ZOOM_STEP_IN,
+      );
+    }
+  }, [zoomToScreenPoint]);
+
+  const zoomOut = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (canvas) {
+      zoomToScreenPoint(
+        { x: canvas.width / 2, y: canvas.height / 2 },
+        ZOOM_STEP_OUT,
+      );
+    }
+  }, [zoomToScreenPoint]);
+
+  const resetZoom = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    viewportRef.current = {
+      x: canvas.width / 2 - (canvas.width / 2) / 1,
+      y: canvas.height / 2 - (canvas.height / 2) / 1,
+      scale: 1,
+    };
+    setZoomLevel(1);
+    scheduleRender();
+  }, [scheduleRender]);
+
   const setupCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     const toolbar = toolbarRef.current;
+    const header = headerRef.current;
+    const minimap = minimapRef.current;
 
     if (!canvas || !container) {
       return;
@@ -313,6 +351,8 @@ export const useWhiteboardCanvas = ({
     const rect = container.getBoundingClientRect();
     canvasRectRef.current = canvas.getBoundingClientRect();
     const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
+    const headerRect = header ? header.getBoundingClientRect() : null;
+    const minimapRect = minimap ? minimap.getBoundingClientRect() : null;
 
     canvas.width = rect.width;
     canvas.height = rect.height;
@@ -343,6 +383,10 @@ export const useWhiteboardCanvas = ({
             height: rect.height,
             toolbarWidth,
             toolbarHeight: toolbarRect?.height ?? 0,
+            headerWidth: headerRect?.width ?? 0,
+            headerHeight: headerRect?.height ?? 0,
+            minimapWidth: minimapRect?.width ?? 0,
+            minimapHeight: minimapRect?.height ?? 0,
           });
 
     clipPathRef.current = new Path2D(path);
@@ -356,9 +400,12 @@ export const useWhiteboardCanvas = ({
   useEffect(() => {
     setupCanvas();
 
-    const observedNodes = [containerRef.current, toolbarRef.current].filter(
-      Boolean,
-    );
+    const observedNodes = [
+      containerRef.current,
+      toolbarRef.current,
+      headerRef.current,
+      minimapRef.current,
+    ].filter(Boolean);
 
     const resizeObserver = new ResizeObserver(() => {
       setupCanvas();
@@ -460,6 +507,8 @@ export const useWhiteboardCanvas = ({
     canvasRef,
     containerRef,
     toolbarRef,
+    headerRef,
+    minimapRef,
     auxPanelRef,
     pathString,
     isPanning,
@@ -475,6 +524,9 @@ export const useWhiteboardCanvas = ({
     canUndo,
     canRedo,
     zoomLevel,
+    zoomIn,
+    zoomOut,
+    resetZoom,
     documentState: documentRef.current,
     documentStateVersion,
     camera,

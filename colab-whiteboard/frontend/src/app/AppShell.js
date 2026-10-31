@@ -7,7 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import { Home, Boards, Whiteboard, Auth, Account } from "../pages";
+import { Home, Boards, Whiteboard, Auth, Account, Share } from "../pages";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import "../styles/AppShell.css";
 
@@ -57,6 +57,14 @@ const AnimatedRoutes = () => {
           }
         />
         <Route path="/auth" element={<Auth />} />
+        <Route
+          path="/share/:token"
+          element={
+            <ProtectedRoute>
+              <Share />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/login"
           element={<Navigate to="/auth?mode=login" replace />}

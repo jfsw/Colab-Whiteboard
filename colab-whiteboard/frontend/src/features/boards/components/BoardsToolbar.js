@@ -38,6 +38,7 @@ const BoardsToolbar = ({
   const [sortBy, setSortBy] = useState("Updated");
   const [sortDirection, setSortDirection] = useState("Descending");
   const [newBoardName, setNewBoardName] = useState("");
+  const [newBoardVisibility, setNewBoardVisibility] = useState("private");
   const [createError, setCreateError] = useState("");
   const [isCreatingBoard, setIsCreatingBoard] = useState(false);
 
@@ -137,8 +138,10 @@ const BoardsToolbar = ({
     try {
       await boardsService.create({
         name: trimmedName,
+        visibility: newBoardVisibility,
       });
       setNewBoardName("");
+      setNewBoardVisibility("private");
       await onRefreshBoards();
       onToolClick("home");
     } catch (error) {
@@ -165,6 +168,14 @@ const BoardsToolbar = ({
                   value={newBoardName}
                   onChange={(event) => setNewBoardName(event.target.value)}
                 />
+                <select
+                  className="boards-popup-input"
+                  value={newBoardVisibility}
+                  onChange={(event) => setNewBoardVisibility(event.target.value)}
+                >
+                  <option value="private">Private board</option>
+                  <option value="public">Public board</option>
+                </select>
                 {createError ? (
                   <div className="boards-inline-error" role="alert">
                     {createError}

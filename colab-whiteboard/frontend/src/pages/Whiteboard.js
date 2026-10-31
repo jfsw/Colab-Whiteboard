@@ -183,6 +183,8 @@ const Whiteboard = () => {
   const boardId = searchParams.get("boardId") || "";
   const [isBoardLoading, setIsBoardLoading] = useState(Boolean(boardId));
   const [loadError, setLoadError] = useState("");
+  const [boardName, setBoardName] = useState("Untitled board");
+  const importInputRef = useRef(null);
   const isBoardReadyRef = useRef(false);
   const collaborationSendRef = useRef(() => false);
   const [remoteCursors, setRemoteCursors] = useState({});
@@ -215,6 +217,8 @@ const Whiteboard = () => {
     canvasRef,
     containerRef,
     toolbarRef,
+    headerRef,
+    minimapRef,
     auxPanelRef,
     pathString,
     isPanning,
@@ -243,6 +247,9 @@ const Whiteboard = () => {
     documentState,
     documentStateVersion,
     camera,
+    zoomIn,
+    zoomOut,
+    resetZoom,
   } = useWhiteboardCanvas({
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
@@ -326,6 +333,7 @@ const Whiteboard = () => {
           board?.content?.documentState ?? board?.content,
         );
 
+        setBoardName(board?.name || "Untitled board");
         replaceDocumentState(nextDocumentState);
         setHasBoardsFlag(true);
         setLastOpenedBoardId(boardId);
@@ -381,6 +389,54 @@ const Whiteboard = () => {
   // MUI slider may emit array values; normalize to a single numeric brush size.
   const handleBrushSizeChange = (value) => {
     setBrushSize(Array.isArray(value) ? value[0] : value);
+  };
+
+  const downloadFile = (name, content, type) => {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportJson = () => {
+    downloadFile(
+      `${boardName.replace(/\s+/g, "-").toLowerCase()}.json`,
+      JSON.stringify(documentState, null, 2),
+      "application/json",
+    );
+  };
+
+  const handleExportPng = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = `${boardName.replace(/\s+/g, "-").toLowerCase()}.png`;
+    link.click();
+  };
+
+  const handleImportJson = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = normalizeDocumentState(JSON.parse(reader.result));
+        replaceDocumentState(imported);
+        enqueueSave(imported);
+      } catch {
+        setSaveError("Could not import that JSON whiteboard file.");
+      }
+    };
+    reader.readAsText(file);
   };
 
   const boardStatus = isBoardLoading
@@ -450,13 +506,31 @@ const Whiteboard = () => {
 
   return (
     <div className="whiteboard-container">
+      <header ref={headerRef} className="whiteboard-header">
+        <h1>{boardName}</h1>
+        <div className="whiteboard-header-actions">
+          <button type="button" onClick={zoomOut} title="Zoom out">−</button>
+          <span>{Math.round(camera.scale * 100)}%</span>
+          <button type="button" onClick={zoomIn} title="Zoom in">+</button>
+          <button type="button" onClick={resetZoom}>Reset view</button>
+          <button type="button" onClick={handleExportJson}>Export JSON</button>
+          <button type="button" onClick={handleExportPng}>Export PNG</button>
+          <button type="button" onClick={() => importInputRef.current?.click()}>
+            Import JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={handleImportJson}
+          />
+        </div>
+      </header>
       {boardId && boardStatus ? (
         <div
+          className="whiteboard-board-status"
           style={{
-            position: "absolute",
-            top: 16,
-            right: 16,
-            zIndex: 20,
             padding: "10px 14px",
             borderRadius: 12,
             background: saveError
@@ -472,33 +546,34 @@ const Whiteboard = () => {
         </div>
       ) : null}
       <div ref={containerRef} className="whiteboard-inner-container">
-        <div className="whiteboard-collaboration-status" aria-live="polite">
-          <span
-            className={`whiteboard-collaboration-dot whiteboard-collaboration-dot--${connectionState}`}
-          />
-          {connectionState === "connected"
-            ? `${participants.length + 1} collaborator${participants.length === 0 ? "" : "s"}`
-            : connectionState === "connecting"
-              ? "Connecting..."
-              : "Offline mode"}
-          {collaborationError ? (
-            <span className="whiteboard-collaboration-error">
-              {collaborationError}
+        <div ref={minimapRef} className="whiteboard-collaboration-dock">
+          <div className="whiteboard-collaboration-status" aria-live="polite">
+            <span
+              className={`whiteboard-collaboration-dot whiteboard-collaboration-dot--${connectionState}`}
+            />
+            {connectionState === "connected"
+              ? `${participants.length + 1} collaborator${participants.length === 0 ? "" : "s"}`
+              : connectionState === "connecting"
+                ? "Connecting..."
+                : "Offline mode"}
+            {collaborationError ? (
+              <span className="whiteboard-collaboration-error">
+                {collaborationError}
+              </span>
+            ) : null}
+          </div>
+          <div className="whiteboard-collaborators" aria-label="Collaborators">
+            <span className="whiteboard-collaborators-label">Here now</span>
+            <span className="whiteboard-collaborator whiteboard-collaborator--self">
+              {user?.name || "You"}
             </span>
-          ) : null}
-        </div>
-        <div className="whiteboard-collaborators" aria-label="Collaborators">
-          <span className="whiteboard-collaborators-label">Here now</span>
-          <span className="whiteboard-collaborator whiteboard-collaborator--self">
-            {user?.name || "You"}
-          </span>
-          {participants.map((participant) => (
-            <span className="whiteboard-collaborator" key={participant.id}>
-              {participant.name}
-            </span>
-          ))}
-        </div>
-        <div className="whiteboard-minimap" aria-label="Board minimap">
+            {participants.map((participant) => (
+              <span className="whiteboard-collaborator" key={participant.id}>
+                {participant.name}
+              </span>
+            ))}
+          </div>
+          <div className="whiteboard-minimap" aria-label="Board minimap">
           <div className="whiteboard-minimap-title">Minimap</div>
           <svg
             key={documentStateVersion}
@@ -517,6 +592,7 @@ const Whiteboard = () => {
               vectorEffect="non-scaling-stroke"
             />
           </svg>
+          </div>
         </div>
         {Object.values(remoteCursors).map((cursor) => (
           <div
