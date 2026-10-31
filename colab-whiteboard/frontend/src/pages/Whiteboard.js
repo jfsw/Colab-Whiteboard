@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import "../styles/Whiteboard.css";
 import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardCanvas";
@@ -36,6 +42,119 @@ const getPanelIntentMode = (tool, isChatbotOpen) => {
   }
 
   return POPUP_TOOLS.includes(tool) ? "popup" : "closed";
+};
+
+const getMinimapEntity = (entity, offset) => {
+  const color = entity.color || "#64748b";
+  const strokeWidth = Math.max(1.5, (entity.size || 2) * 0.8);
+  const translatePoint = (point) => ({
+    x: point.x - offset.minX,
+    y: point.y - offset.minY,
+  });
+
+  if (entity.kind === "stroke" && Array.isArray(entity.points)) {
+    const points = entity.points.map(translatePoint);
+    return (
+      <polyline
+        key={entity.id}
+        points={points.map((point) => `${point.x},${point.y}`).join(" ")}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    );
+  }
+
+  if (entity.kind === "line") {
+    const start = translatePoint({ x: entity.x1, y: entity.y1 });
+    const end = translatePoint({ x: entity.x2, y: entity.y2 });
+    return (
+      <line
+        key={entity.id}
+        x1={start.x}
+        y1={start.y}
+        x2={end.x}
+        y2={end.y}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+      />
+    );
+  }
+
+  const bounds = {
+    x: entity.x - offset.minX,
+    y: entity.y - offset.minY,
+    width: Math.max(2, entity.width || 0),
+    height: Math.max(2, entity.height || 0),
+  };
+
+  if (entity.kind === "shape" || entity.kind === "rect") {
+    if (entity.shapeType === "ellipse") {
+      return (
+        <ellipse
+          key={entity.id}
+          cx={bounds.x + bounds.width / 2}
+          cy={bounds.y + bounds.height / 2}
+          rx={bounds.width / 2}
+          ry={bounds.height / 2}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth}
+        />
+      );
+    }
+
+    if (entity.shapeType === "triangle") {
+      return (
+        <polygon
+          key={entity.id}
+          points={`${bounds.x + bounds.width / 2},${bounds.y} ${bounds.x + bounds.width},${bounds.y + bounds.height} ${bounds.x},${bounds.y + bounds.height}`}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth}
+        />
+      );
+    }
+
+    return (
+      <rect
+        key={entity.id}
+        {...bounds}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+      />
+    );
+  }
+
+  if (entity.kind === "text") {
+    return (
+      <text
+        key={entity.id}
+        x={bounds.x}
+        y={bounds.y + Math.max(8, entity.size || 10)}
+        fill={color}
+        fontSize={Math.max(8, entity.size || 10)}
+      >
+        {String(entity.text || "").slice(0, 24)}
+      </text>
+    );
+  }
+
+  return (
+    <rect
+      key={entity.id}
+      {...bounds}
+      rx={entity.kind === "sticky" ? 3 : 0}
+      fill={color}
+      fillOpacity="0.28"
+      stroke={color}
+      strokeWidth={strokeWidth}
+    />
+  );
 };
 
 const normalizeDocumentState = (value) => {
@@ -279,18 +398,29 @@ const Whiteboard = () => {
     sendCursor({ x: event.clientX, y: event.clientY, scale: 1 });
   };
 
-  const minimapEntities = Object.values(documentState.entitiesById)
-    .map((entity) => ({ entity, bounds: getEntityBounds(entity) }))
-    .filter(({ bounds }) => bounds && Number.isFinite(bounds.x));
-  const minimapBounds = minimapEntities.reduce(
-    (bounds, item) => ({
-      minX: Math.min(bounds.minX, item.bounds.x),
-      minY: Math.min(bounds.minY, item.bounds.y),
-      maxX: Math.max(bounds.maxX, item.bounds.x + item.bounds.width),
-      maxY: Math.max(bounds.maxY, item.bounds.y + item.bounds.height),
-    }),
-    { minX: 0, minY: 0, maxX: 1000, maxY: 700 },
-  );
+  const minimapData = useMemo(() => {
+    const entities = Object.values(documentState.entitiesById)
+      .map((entity) => ({ entity, bounds: getEntityBounds(entity) }))
+      .filter(({ bounds }) => bounds && Number.isFinite(bounds.x));
+    const bounds = entities.reduce(
+      (currentBounds, item) => ({
+        minX: Math.min(currentBounds.minX, item.bounds.x),
+        minY: Math.min(currentBounds.minY, item.bounds.y),
+        maxX: Math.max(
+          currentBounds.maxX,
+          item.bounds.x + item.bounds.width,
+        ),
+        maxY: Math.max(
+          currentBounds.maxY,
+          item.bounds.y + item.bounds.height,
+        ),
+      }),
+      { minX: 0, minY: 0, maxX: 1000, maxY: 700 },
+    );
+    return { entities, bounds };
+  }, [documentState, documentStateVersion]);
+  const minimapEntities = minimapData.entities;
+  const minimapBounds = minimapData.bounds;
   const cameraWorldBounds = {
     x: -camera.x / camera.scale,
     y: -camera.y / camera.scale,
@@ -375,19 +505,9 @@ const Whiteboard = () => {
             viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}
             preserveAspectRatio="xMidYMid meet"
           >
-            {minimapEntities.map(({ entity, bounds }) => (
-              <rect
-                key={entity.id}
-                x={bounds.x - minimapWorldBounds.minX}
-                y={bounds.y - minimapWorldBounds.minY}
-                width={Math.max(2, bounds.width)}
-                height={Math.max(2, bounds.height)}
-                fill={entity.color || "#64748b"}
-                fillOpacity="0.35"
-                stroke={entity.color || "#64748b"}
-                strokeWidth={Math.max(1, minimapWidth / 500)}
-              />
-            ))}
+            {minimapEntities.map(({ entity }) =>
+              getMinimapEntity(entity, minimapWorldBounds),
+            )}
             <rect
               className="whiteboard-minimap-viewport"
               x={cameraWorldBounds.x - minimapWorldBounds.minX}

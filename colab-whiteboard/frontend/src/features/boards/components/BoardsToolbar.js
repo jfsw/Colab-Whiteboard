@@ -38,7 +38,6 @@ const BoardsToolbar = ({
   const [sortBy, setSortBy] = useState("Updated");
   const [sortDirection, setSortDirection] = useState("Descending");
   const [newBoardName, setNewBoardName] = useState("");
-  const [newBoardOwner, setNewBoardOwner] = useState("");
   const [createError, setCreateError] = useState("");
   const [isCreatingBoard, setIsCreatingBoard] = useState(false);
 
@@ -138,10 +137,8 @@ const BoardsToolbar = ({
     try {
       await boardsService.create({
         name: trimmedName,
-        owner: newBoardOwner.trim(),
       });
       setNewBoardName("");
-      setNewBoardOwner("");
       await onRefreshBoards();
       onToolClick("home");
     } catch (error) {
@@ -167,13 +164,6 @@ const BoardsToolbar = ({
                   placeholder="Board name"
                   value={newBoardName}
                   onChange={(event) => setNewBoardName(event.target.value)}
-                />
-                <input
-                  className="boards-popup-input"
-                  type="text"
-                  placeholder="Owner (optional)"
-                  value={newBoardOwner}
-                  onChange={(event) => setNewBoardOwner(event.target.value)}
                 />
                 {createError ? (
                   <div className="boards-inline-error" role="alert">

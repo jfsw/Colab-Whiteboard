@@ -33,7 +33,6 @@ const createEmptyContent = () => ({
 
 const boardCreateSchema = z.object({
   name: z.string().trim().min(1, "Board name is required"),
-  owner: z.string().optional(),
   content: z.unknown().optional(),
 });
 
@@ -422,7 +421,7 @@ app.post("/api/boards", requireAuthentication, async (req, res) => {
   const newBoard = {
     id: createBoardId(),
     name: payload.name,
-    owner: payload.owner?.trim() || "unknown",
+    owner: req.authenticatedUser.name,
     updatedAt: new Date().toISOString(),
     content: normalizeContent(payload.content),
   };

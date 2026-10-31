@@ -46,6 +46,8 @@ export const useWhiteboardCanvas = ({
   const contextRef = useRef(null);
   const clipPathRef = useRef(null);
   const renderRafRef = useRef(null);
+  const cameraSnapshotRef = useRef(null);
+  const canvasRectRef = useRef(null);
 
   // Mutable refs hold frequently changing canvas state without triggering React renders.
   const documentRef = useRef(createEmptyDocumentState());
@@ -142,7 +144,7 @@ export const useWhiteboardCanvas = ({
       return { x: 0, y: 0 };
     }
 
-    const rect = canvas.getBoundingClientRect();
+    const rect = canvasRectRef.current || canvas.getBoundingClientRect();
     return {
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
@@ -185,15 +187,18 @@ export const useWhiteboardCanvas = ({
         width: canvas?.width || 0,
         height: canvas?.height || 0,
       };
-      setCamera((current) =>
-        current.x === nextCamera.x &&
-        current.y === nextCamera.y &&
-        current.scale === nextCamera.scale &&
-        current.width === nextCamera.width &&
-        current.height === nextCamera.height
-          ? current
-          : nextCamera,
-      );
+      const previousCamera = cameraSnapshotRef.current;
+      const hasCameraChanged =
+        !previousCamera ||
+        previousCamera.x !== nextCamera.x ||
+        previousCamera.y !== nextCamera.y ||
+        previousCamera.scale !== nextCamera.scale ||
+        previousCamera.width !== nextCamera.width ||
+        previousCamera.height !== nextCamera.height;
+      if (hasCameraChanged) {
+        cameraSnapshotRef.current = nextCamera;
+        setCamera(nextCamera);
+      }
     });
   }, [renderScene]);
 
@@ -306,6 +311,7 @@ export const useWhiteboardCanvas = ({
     }
 
     const rect = container.getBoundingClientRect();
+    canvasRectRef.current = canvas.getBoundingClientRect();
     const toolbarRect = toolbar ? toolbar.getBoundingClientRect() : null;
 
     canvas.width = rect.width;
@@ -364,6 +370,7 @@ export const useWhiteboardCanvas = ({
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener("resize", setupCanvas);
+      canvasRectRef.current = null;
       if (renderRafRef.current) {
         window.cancelAnimationFrame(renderRafRef.current);
         renderRafRef.current = null;

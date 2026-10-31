@@ -25,6 +25,8 @@ export const useBoardCollaboration = ({
   const revisionRef = useRef(0);
   const reconnectTimerRef = useRef(null);
   const cursorTimersRef = useRef({});
+  const cursorFrameRef = useRef(null);
+  const pendingCursorRef = useRef(null);
   const [connectionState, setConnectionState] = useState("connecting");
   const [participants, setParticipants] = useState([]);
   const [collaborationError, setCollaborationError] = useState("");
@@ -129,6 +131,11 @@ export const useBoardCollaboration = ({
         window.clearTimeout(timerId),
       );
       cursorTimersRef.current = {};
+      if (cursorFrameRef.current !== null) {
+        window.cancelAnimationFrame(cursorFrameRef.current);
+        cursorFrameRef.current = null;
+      }
+      pendingCursorRef.current = null;
       setParticipants([]);
     };
   }, [boardId, onRemoteCursor, onRemoteDocument, user]);
@@ -150,11 +157,21 @@ export const useBoardCollaboration = ({
   }, []);
 
   const sendCursor = useCallback((cursor) => {
-    const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
+    pendingCursorRef.current = cursor;
+    if (cursorFrameRef.current !== null) {
       return;
     }
-    socket.send(JSON.stringify({ type: "cursor", ...cursor }));
+
+    cursorFrameRef.current = window.requestAnimationFrame(() => {
+      cursorFrameRef.current = null;
+      const socket = socketRef.current;
+      const nextCursor = pendingCursorRef.current;
+      pendingCursorRef.current = null;
+      if (!socket || socket.readyState !== WebSocket.OPEN || !nextCursor) {
+        return;
+      }
+      socket.send(JSON.stringify({ type: "cursor", ...nextCursor }));
+    });
   }, []);
 
   return {
