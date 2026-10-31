@@ -1,15 +1,18 @@
 import cors from "cors";
 import express from "express";
+import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { WebSocketServer } from "ws";
 
 import { boards } from "./mock/boards.js";
 
 const app = express();
+const httpServer = createServer(app);
 const port = process.env.PORT || 4000;
 
 const __filename = fileURLToPath(import.meta.url);
@@ -169,6 +172,8 @@ const loadAuthStore = async () => {
 };
 
 const authStore = await loadAuthStore();
+const collaborationRooms = new Map();
+const boardRevisions = new Map();
 
 const normalizeEmail = (email) => email.trim().toLowerCase();
 
@@ -230,6 +235,34 @@ const requireAuthentication = (req, res, next) => {
   req.authenticatedUser = authenticated.user;
   req.authToken = authenticated.token;
   next();
+};
+
+const getWebSocketUser = (token) => {
+  const session = token ? authStore.sessions[token] : null;
+  return session
+    ? authStore.users.find((item) => item.id === session.userId)
+    : null;
+};
+
+const getCollaborationRoom = (boardId) => {
+  if (!collaborationRooms.has(boardId)) {
+    collaborationRooms.set(boardId, new Set());
+  }
+  return collaborationRooms.get(boardId);
+};
+
+const broadcastToRoom = (boardId, message, excludedSocket = null) => {
+  const room = collaborationRooms.get(boardId);
+  if (!room) {
+    return;
+  }
+
+  const serializedMessage = JSON.stringify(message);
+  room.forEach((client) => {
+    if (client !== excludedSocket && client.readyState === 1) {
+      client.send(serializedMessage);
+    }
+  });
 };
 
 // Generate unique IDs for new boards by incrementing the highest existing
@@ -492,6 +525,165 @@ app.post("/api/ai/generate", (req, res) => {
   });
 });
 
-app.listen(port, () => {
+const webSocketServer = new WebSocketServer({ noServer: true });
+
+httpServer.on("upgrade", (request, socket, head) => {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  if (requestUrl.pathname !== "/collaboration") {
+    socket.destroy();
+    return;
+  }
+
+  const boardId = requestUrl.searchParams.get("boardId") || "";
+  const token = requestUrl.searchParams.get("token") || "";
+  const user = getWebSocketUser(token);
+  const board = boardStore.find((item) => item.id === boardId);
+
+  if (!user || !board) {
+    socket.destroy();
+    return;
+  }
+
+  webSocketServer.handleUpgrade(request, socket, head, (client) => {
+    client.boardId = boardId;
+    client.user = user;
+    client.userId = user.id;
+    webSocketServer.emit("connection", client, request);
+  });
+});
+
+webSocketServer.on("connection", (client) => {
+  const { boardId, user } = client;
+  const room = getCollaborationRoom(boardId);
+  room.add(client);
+  const board = boardStore.find((item) => item.id === boardId);
+  const revision = boardRevisions.get(boardId) || 0;
+
+  client.send(
+    JSON.stringify({
+      type: "snapshot",
+      revision,
+      documentState: board.content.documentState,
+    }),
+  );
+  room.forEach((existingClient) => {
+    if (existingClient !== client && existingClient.readyState === 1) {
+      client.send(
+        JSON.stringify({
+          type: "presence",
+          action: "joined",
+          user: getPublicUser(existingClient.user),
+        }),
+      );
+    }
+  });
+  broadcastToRoom(
+    boardId,
+    {
+      type: "presence",
+      action: "joined",
+      user: getPublicUser(user),
+    },
+    client,
+  );
+
+  client.on("message", async (rawMessage) => {
+    let message;
+    try {
+      message = JSON.parse(rawMessage.toString());
+    } catch {
+      return;
+    }
+
+    if (message.type === "cursor") {
+      if (
+        Number.isFinite(message.x) &&
+        Number.isFinite(message.y) &&
+        Number.isFinite(message.scale)
+      ) {
+        broadcastToRoom(
+          boardId,
+          {
+            type: "cursor",
+            user: getPublicUser(user),
+            x: message.x,
+            y: message.y,
+            scale: message.scale,
+          },
+          client,
+        );
+      }
+      return;
+    }
+
+    if (message.type !== "document") {
+      return;
+    }
+
+    const currentRevision = boardRevisions.get(boardId) || 0;
+    if (message.baseRevision !== currentRevision) {
+      client.send(
+        JSON.stringify({
+          type: "conflict",
+          revision: currentRevision,
+          documentState: board.content.documentState,
+        }),
+      );
+      return;
+    }
+
+    const normalizedContent = normalizeContent({
+      documentState: message.documentState,
+    });
+    const nextRevision = currentRevision + 1;
+    board.content = normalizedContent;
+    board.updatedAt = new Date().toISOString();
+    boardRevisions.set(boardId, nextRevision);
+
+    try {
+      await persistBoardStore(boardStore);
+      client.send(
+        JSON.stringify({
+          type: "document",
+          revision: nextRevision,
+          documentState: normalizedContent.documentState,
+          userId: user.id,
+        }),
+      );
+      broadcastToRoom(
+        boardId,
+        {
+        type: "document",
+        revision: nextRevision,
+        documentState: normalizedContent.documentState,
+        userId: user.id,
+        },
+        client,
+      );
+    } catch (error) {
+      client.send(
+        JSON.stringify({
+          type: "error",
+          message: "Failed to persist collaborative update",
+        }),
+      );
+      console.error("Failed to persist collaborative update:", error);
+    }
+  });
+
+  client.on("close", () => {
+    room.delete(client);
+    broadcastToRoom(boardId, {
+      type: "presence",
+      action: "left",
+      user: getPublicUser(user),
+    });
+    if (room.size === 0) {
+      collaborationRooms.delete(boardId);
+    }
+  });
+});
+
+httpServer.listen(port, () => {
   console.log(`Mock backend running on http://localhost:${port}`);
 });

@@ -46,6 +46,11 @@ corepack pnpm run backend:dev
 The backend exposes:
 
 - `GET /api/health`
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- `POST /api/auth/logout`
 - `GET /api/boards`
 - `GET /api/boards/:id`
 - `POST /api/boards`
+- `WS /collaboration?boardId=<id>&token=<session-token>` for live board collaboration

@@ -5,6 +5,9 @@ import { useWhiteboardCanvas } from "../features/whiteboard/hooks/useWhiteboardC
 import { useBoardAutosave } from "../features/whiteboard/hooks/useBoardAutosave";
 import { WhiteboardToolbar } from "../features/whiteboard/components";
 import { useToolbarMotion } from "../features/whiteboard/hooks/useToolbarMotion";
+import { useBoardCollaboration } from "../features/whiteboard/hooks/useBoardCollaboration";
+import { useAuth } from "../context/AuthContext";
+import { getEntityBounds } from "../features/whiteboard/tools";
 import { boardsService } from "../services/boardsService";
 import {
   cloneDocumentState,
@@ -56,11 +59,14 @@ const normalizeDocumentState = (value) => {
 
 // Connects whiteboard canvas behavior with toolbar UI and motion state.
 const Whiteboard = () => {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const boardId = searchParams.get("boardId") || "";
   const [isBoardLoading, setIsBoardLoading] = useState(Boolean(boardId));
   const [loadError, setLoadError] = useState("");
   const isBoardReadyRef = useRef(false);
+  const collaborationSendRef = useRef(() => false);
+  const [remoteCursors, setRemoteCursors] = useState({});
   const {
     isSaving: isBoardSaving,
     saveError,
@@ -115,6 +121,9 @@ const Whiteboard = () => {
     undo,
     redo,
     replaceDocumentState,
+    documentState,
+    documentStateVersion,
+    camera,
   } = useWhiteboardCanvas({
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
@@ -126,11 +135,49 @@ const Whiteboard = () => {
         }
 
         const documentSnapshot = cloneDocumentState(nextDocumentState);
-        enqueueSave(documentSnapshot);
+        if (!collaborationSendRef.current(documentSnapshot)) {
+          enqueueSave(documentSnapshot);
+        }
       },
       [boardId, enqueueSave],
     ),
   });
+
+  const handleRemoteDocument = useCallback(
+    (nextDocumentState) => {
+      replaceDocumentState(nextDocumentState);
+      isBoardReadyRef.current = true;
+    },
+    [replaceDocumentState],
+  );
+  const handleRemoteCursor = useCallback((cursor) => {
+    setRemoteCursors((current) => {
+      const next = { ...current };
+      if (cursor.hidden) {
+        delete next[cursor.user.id];
+      } else {
+        next[cursor.user.id] = {
+          user: cursor.user,
+          x: cursor.x,
+          y: cursor.y,
+        };
+      }
+      return next;
+    });
+  }, []);
+  const {
+    connectionState,
+    participants,
+    collaborationError,
+    sendDocument,
+    sendCursor,
+  } = useBoardCollaboration({
+    boardId,
+    user,
+    onRemoteDocument: handleRemoteDocument,
+    onRemoteCursor: handleRemoteCursor,
+  });
+  collaborationSendRef.current = sendDocument;
 
   useEffect(() => {
     resetAutosave();
@@ -227,6 +274,50 @@ const Whiteboard = () => {
           ? `Save failed: ${saveError}`
           : null;
 
+  const handleCanvasMouseMove = (event) => {
+    draw(event);
+    sendCursor({ x: event.clientX, y: event.clientY, scale: 1 });
+  };
+
+  const minimapEntities = Object.values(documentState.entitiesById)
+    .map((entity) => ({ entity, bounds: getEntityBounds(entity) }))
+    .filter(({ bounds }) => bounds && Number.isFinite(bounds.x));
+  const minimapBounds = minimapEntities.reduce(
+    (bounds, item) => ({
+      minX: Math.min(bounds.minX, item.bounds.x),
+      minY: Math.min(bounds.minY, item.bounds.y),
+      maxX: Math.max(bounds.maxX, item.bounds.x + item.bounds.width),
+      maxY: Math.max(bounds.maxY, item.bounds.y + item.bounds.height),
+    }),
+    { minX: 0, minY: 0, maxX: 1000, maxY: 700 },
+  );
+  const cameraWorldBounds = {
+    x: -camera.x / camera.scale,
+    y: -camera.y / camera.scale,
+    width: camera.width / camera.scale,
+    height: camera.height / camera.scale,
+  };
+  const minimapWorldBounds = {
+    minX: Math.min(minimapBounds.minX, cameraWorldBounds.x),
+    minY: Math.min(minimapBounds.minY, cameraWorldBounds.y),
+    maxX: Math.max(
+      minimapBounds.maxX,
+      cameraWorldBounds.x + cameraWorldBounds.width,
+    ),
+    maxY: Math.max(
+      minimapBounds.maxY,
+      cameraWorldBounds.y + cameraWorldBounds.height,
+    ),
+  };
+  const minimapWidth = Math.max(
+    100,
+    minimapWorldBounds.maxX - minimapWorldBounds.minX,
+  );
+  const minimapHeight = Math.max(
+    70,
+    minimapWorldBounds.maxY - minimapWorldBounds.minY,
+  );
+
   return (
     <div className="whiteboard-container">
       {boardId && boardStatus ? (
@@ -251,6 +342,73 @@ const Whiteboard = () => {
         </div>
       ) : null}
       <div ref={containerRef} className="whiteboard-inner-container">
+        <div className="whiteboard-collaboration-status" aria-live="polite">
+          <span
+            className={`whiteboard-collaboration-dot whiteboard-collaboration-dot--${connectionState}`}
+          />
+          {connectionState === "connected"
+            ? `${participants.length + 1} collaborator${participants.length === 0 ? "" : "s"}`
+            : connectionState === "connecting"
+              ? "Connecting..."
+              : "Offline mode"}
+          {collaborationError ? (
+            <span className="whiteboard-collaboration-error">
+              {collaborationError}
+            </span>
+          ) : null}
+        </div>
+        <div className="whiteboard-collaborators" aria-label="Collaborators">
+          <span className="whiteboard-collaborators-label">Here now</span>
+          <span className="whiteboard-collaborator whiteboard-collaborator--self">
+            {user?.name || "You"}
+          </span>
+          {participants.map((participant) => (
+            <span className="whiteboard-collaborator" key={participant.id}>
+              {participant.name}
+            </span>
+          ))}
+        </div>
+        <div className="whiteboard-minimap" aria-label="Board minimap">
+          <div className="whiteboard-minimap-title">Minimap</div>
+          <svg
+            key={documentStateVersion}
+            viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {minimapEntities.map(({ entity, bounds }) => (
+              <rect
+                key={entity.id}
+                x={bounds.x - minimapWorldBounds.minX}
+                y={bounds.y - minimapWorldBounds.minY}
+                width={Math.max(2, bounds.width)}
+                height={Math.max(2, bounds.height)}
+                fill={entity.color || "#64748b"}
+                fillOpacity="0.35"
+                stroke={entity.color || "#64748b"}
+                strokeWidth={Math.max(1, minimapWidth / 500)}
+              />
+            ))}
+            <rect
+              className="whiteboard-minimap-viewport"
+              x={cameraWorldBounds.x - minimapWorldBounds.minX}
+              y={cameraWorldBounds.y - minimapWorldBounds.minY}
+              width={Math.max(1, cameraWorldBounds.width)}
+              height={Math.max(1, cameraWorldBounds.height)}
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
+        {Object.values(remoteCursors).map((cursor) => (
+          <div
+            key={cursor.user.id}
+            className="whiteboard-remote-cursor"
+            style={{ left: cursor.x, top: cursor.y }}
+          >
+            <span className="whiteboard-remote-cursor-label">
+              {cursor.user.name}
+            </span>
+          </div>
+        ))}
         <svg className="whiteboard-border">
           <path
             className="whiteboard-border-path"
@@ -277,7 +435,7 @@ const Whiteboard = () => {
                 : "crosshair",
           }}
           onMouseDown={startDrawing}
-          onMouseMove={draw}
+          onMouseMove={handleCanvasMouseMove}
           onMouseUp={stopDrawing}
           onMouseLeave={stopDrawing}
           onDoubleClick={handleCanvasDoubleClick}

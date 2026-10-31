@@ -65,6 +65,14 @@ export const useWhiteboardCanvas = ({
   const [aiChatbotOpen, setAiChatbotOpen] = useState(false);
   const [selectedEntityIds, setSelectedEntityIds] = useState([]);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [documentStateVersion, setDocumentStateVersion] = useState(0);
+  const [camera, setCamera] = useState({
+    x: 0,
+    y: 0,
+    scale: 1,
+    width: 0,
+    height: 0,
+  });
   const [toolOptions, setToolOptions] = useState({
     highlighterOpacity: 45,
     shapeType: "rectangle",
@@ -171,6 +179,21 @@ export const useWhiteboardCanvas = ({
     renderRafRef.current = window.requestAnimationFrame(() => {
       renderRafRef.current = null;
       renderScene();
+      const canvas = canvasRef.current;
+      const nextCamera = {
+        ...viewportRef.current,
+        width: canvas?.width || 0,
+        height: canvas?.height || 0,
+      };
+      setCamera((current) =>
+        current.x === nextCamera.x &&
+        current.y === nextCamera.y &&
+        current.scale === nextCamera.scale &&
+        current.width === nextCamera.width &&
+        current.height === nextCamera.height
+          ? current
+          : nextCamera,
+      );
     });
   }, [renderScene]);
 
@@ -186,6 +209,7 @@ export const useWhiteboardCanvas = ({
       eraserRef.current = null;
       setSelectedEntityIds([]);
       reset();
+      setDocumentStateVersion((current) => current + 1);
       scheduleRender();
     },
     [reset, scheduleRender],
@@ -204,6 +228,7 @@ export const useWhiteboardCanvas = ({
         after: afterSnapshot,
       });
       onDocumentChange(afterSnapshot);
+      setDocumentStateVersion((current) => current + 1);
       scheduleRender();
     },
     [onDocumentChange, push, scheduleRender],
@@ -219,6 +244,7 @@ export const useWhiteboardCanvas = ({
     selectionRef.current = [];
     setSelectedEntityIds([]);
     onDocumentChange(documentRef.current);
+    setDocumentStateVersion((current) => current + 1);
     scheduleRender();
   }, [onDocumentChange, popUndo, scheduleRender]);
 
@@ -232,6 +258,7 @@ export const useWhiteboardCanvas = ({
     selectionRef.current = [];
     setSelectedEntityIds([]);
     onDocumentChange(documentRef.current);
+    setDocumentStateVersion((current) => current + 1);
     scheduleRender();
   }, [onDocumentChange, popRedo, scheduleRender]);
 
@@ -441,6 +468,9 @@ export const useWhiteboardCanvas = ({
     canUndo,
     canRedo,
     zoomLevel,
+    documentState: documentRef.current,
+    documentStateVersion,
+    camera,
     setBrushColor,
     setBrushSize,
     setActiveTool,
