@@ -83,6 +83,18 @@
   color: #b91c1c;
 }
 
+.boards-modal-button--primary {
+  border-color: var(--color-bg);
+  background: var(--color-bg);
+  color: var(--color-text-inverse);
+}
+
+.boards-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .boards-content-state {
   margin: 16px;
   padding: 12px 14px;
@@ -339,11 +351,48 @@
   gap: 10px;
 }
 
+.boards-list-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .boards-list-title {
   margin: 0;
   color: var(--color-text);
   font-size: 16px;
   font-weight: 700;
+}
+
+.boards-list-edit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 8px;
+  background: var(--color-surface-strong);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.boards-list-card:hover .boards-list-edit-button,
+.boards-list-card:focus-within .boards-list-edit-button {
+  opacity: 1;
+}
+
+.boards-list-edit-button:hover,
+.boards-list-edit-button:focus-visible {
+  background: var(--color-bg);
+  color: var(--color-text-inverse);
 }
 
 .boards-list-meta {

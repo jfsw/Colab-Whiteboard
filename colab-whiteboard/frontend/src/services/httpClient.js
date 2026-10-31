@@ -57,11 +57,16 @@ const buildUrl = (path) => {
 export const request = async (path, options = {}) => {
   let response;
   try {
+    const token =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("colab-auth-token")
+        : null;
     response = await fetch(buildUrl(path), {
       ...options,
       headers: {
         ...DEFAULT_HEADERS,
         ...(options.headers || {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
   } catch (error) {
@@ -72,7 +77,13 @@ export const request = async (path, options = {}) => {
 
   if (!response.ok) {
     const message = await response.text();
-    throw new Error(message || `Request failed with status ${response.status}`);
+    let parsedMessage = message;
+    try {
+      parsedMessage = JSON.parse(message)?.message || message;
+    } catch {
+      // Preserve non-JSON API responses as their original text.
+    }
+    throw new Error(parsedMessage || `Request failed with status ${response.status}`);
   }
 
   if (response.status === 204) {

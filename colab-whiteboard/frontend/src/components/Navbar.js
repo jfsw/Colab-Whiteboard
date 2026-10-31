@@ -5,11 +5,13 @@ import {
   getHasBoardsFlag,
   getLastOpenedBoardId,
 } from "../services/boardSessionService";
+import { useAuth } from "../context/AuthContext";
 import "../styles/shared.css";
 import "../styles/Navbar.css";
 
 // Persistent top navigation shown on every route.
 const Navbar = () => {
+  const { user, isAuthenticated } = useAuth();
   const [isWhiteboardEnabled, setIsWhiteboardEnabled] = useState(false);
   const [whiteboardTarget, setWhiteboardTarget] = useState("/board");
 
@@ -92,14 +94,26 @@ const Navbar = () => {
           </NavLink>
         </li>
         <li>
-          <NavLink
-            to="/auth?mode=login"
-            className={({ isActive }) =>
-              isActive ? "nav-link active" : "nav-link"
-            }
-          >
-            Login
-          </NavLink>
+          {isAuthenticated ? (
+            <NavLink
+              to="/account"
+              className={({ isActive }) =>
+                isActive ? "nav-link active" : "nav-link"
+              }
+              title={user?.email || "My account"}
+            >
+              My account
+            </NavLink>
+          ) : (
+            <NavLink
+              to="/auth?mode=login"
+              className={({ isActive }) =>
+                isActive ? "nav-link active" : "nav-link"
+              }
+            >
+              Login
+            </NavLink>
+          )}
         </li>
       </ul>
     </nav>

@@ -217,9 +217,19 @@ const Whiteboard = () => {
     setBrushSize(Array.isArray(value) ? value[0] : value);
   };
 
+  const boardStatus = isBoardLoading
+    ? "Loading board..."
+    : loadError
+      ? `Load failed: ${loadError}`
+      : isBoardSaving
+        ? "Saving board..."
+        : saveError
+          ? `Save failed: ${saveError}`
+          : null;
+
   return (
     <div className="whiteboard-container">
-      {boardId ? (
+      {boardId && boardStatus ? (
         <div
           style={{
             position: "absolute",
@@ -237,15 +247,7 @@ const Whiteboard = () => {
             boxShadow: "0 10px 24px rgba(0, 0, 0, 0.18)",
           }}
         >
-          {isBoardLoading
-            ? "Loading board..."
-            : loadError
-              ? `Load failed: ${loadError}`
-              : isBoardSaving
-                ? "Saving board..."
-                : saveError
-                  ? `Save failed: ${saveError}`
-                  : "Board saved"}
+          {boardStatus}
         </div>
       ) : null}
       <div ref={containerRef} className="whiteboard-inner-container">

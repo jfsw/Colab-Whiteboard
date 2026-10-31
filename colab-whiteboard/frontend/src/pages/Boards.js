@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MousePointerClick, MousePointer2 } from "lucide-react";
+import { MousePointerClick, MousePointer2, Pencil } from "lucide-react";
 import BoardsToolbar from "../features/boards/components/BoardsToolbar";
 import { buildBoardPreviewBackground } from "../features/boards/utils/boardPreview";
 import {
@@ -50,6 +50,10 @@ const Boards = () => {
   const [isBoardsLoading, setIsBoardsLoading] = useState(true);
   const [isDeletingBoards, setIsDeletingBoards] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [renamingBoard, setRenamingBoard] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const [isRenamingBoard, setIsRenamingBoard] = useState(false);
   const [boardsError, setBoardsError] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const previewCacheRef = useRef(new Map());
@@ -140,6 +144,44 @@ const Boards = () => {
 
   const handleBoardCardClick = (boardId) => {
     handleOpenBoard(boardId);
+  };
+
+  const handleOpenRename = (event, board) => {
+    event.stopPropagation();
+    setRenameError("");
+    setRenameValue(board.name || "");
+    setRenamingBoard(board);
+  };
+
+  const handleCancelRename = () => {
+    if (!isRenamingBoard) {
+      setRenamingBoard(null);
+      setRenameError("");
+    }
+  };
+
+  const handleRenameBoard = async (event) => {
+    event.preventDefault();
+    const trimmedName = renameValue.trim();
+
+    if (!trimmedName) {
+      setRenameError("Board name is required.");
+      return;
+    }
+
+    setIsRenamingBoard(true);
+    setRenameError("");
+    try {
+      await boardsService.update(renamingBoard.id, { name: trimmedName });
+      setRenamingBoard(null);
+      await loadBoards();
+    } catch (error) {
+      setRenameError(
+        error instanceof Error ? error.message : "Failed to rename board",
+      );
+    } finally {
+      setIsRenamingBoard(false);
+    }
   };
 
   const handleBoardCardContextMenu = (event, boardId) => {
@@ -473,9 +515,22 @@ const Boards = () => {
                     >
                       <div className="boards-list-card-content">
                         <div className="boards-list-card-top">
-                          <h3 className="boards-list-title">
-                            {board.name || "Untitled board"}
-                          </h3>
+                          <div className="boards-list-title-row">
+                            <h3 className="boards-list-title">
+                              {board.name || "Untitled board"}
+                            </h3>
+                            <button
+                              type="button"
+                              className="boards-list-edit-button"
+                              aria-label={`Rename ${board.name || "board"}`}
+                              title="Rename board"
+                              onClick={(event) =>
+                                handleOpenRename(event, board)
+                              }
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </div>
                           <div className="boards-list-meta">
                             <span className="boards-list-owner">
                               Owner: {board.owner || "unknown"}
@@ -576,6 +631,58 @@ const Boards = () => {
               </button>
             </div>
           </div>
+        </div>
+      ) : null}
+      {renamingBoard ? (
+        <div
+          className="boards-modal-overlay"
+          role="presentation"
+          onClick={handleCancelRename}
+        >
+          <form
+            className="boards-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="boards-rename-modal-title"
+            onSubmit={handleRenameBoard}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="boards-rename-modal-title" className="boards-modal-title">
+              Rename board
+            </h3>
+            <label className="boards-modal-field">
+              <span className="boards-modal-description">Board name</span>
+              <input
+                className="boards-popup-input"
+                value={renameValue}
+                onChange={(event) => setRenameValue(event.target.value)}
+                autoFocus
+                disabled={isRenamingBoard}
+              />
+            </label>
+            {renameError ? (
+              <div className="boards-inline-error" role="alert">
+                {renameError}
+              </div>
+            ) : null}
+            <div className="boards-modal-actions">
+              <button
+                type="button"
+                className="boards-modal-button"
+                onClick={handleCancelRename}
+                disabled={isRenamingBoard}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="boards-modal-button boards-modal-button--primary"
+                disabled={isRenamingBoard}
+              >
+                {isRenamingBoard ? "Renaming..." : "Rename"}
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
     </div>

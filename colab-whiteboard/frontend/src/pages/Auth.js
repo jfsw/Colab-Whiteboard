@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { authService } from "../services/authService";
 import "../styles/shared.css";
 import "../styles/Auth.css";
 
@@ -33,10 +35,23 @@ const transitionTimings = {
 
 const Auth = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { isAuthenticated, login, register } = useAuth();
   const [mode, setMode] = useState(() => getModeFromSearchParams(searchParams));
   const [isContentVisible, setIsContentVisible] = useState(true);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const timeoutRef = useRef([]);
+  const [formValues, setFormValues] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    rememberMe: false,
+    terms: false,
+  });
+  const [formError, setFormError] = useState("");
+  const [formMessage, setFormMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const nextMode = getModeFromSearchParams(searchParams);
@@ -93,6 +108,94 @@ const Auth = () => {
   const isRegister = mode === "register";
   const copy = isRegister ? authCopy.register : authCopy.login;
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate("/boards", { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
+
+  const handleInputChange = (event) => {
+    const { name, type, value, checked } = event.target;
+    setFormValues((current) => ({
+      ...current,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setFormError("");
+    setFormMessage("");
+
+    if (
+      isRegister &&
+      formValues.password !== formValues.confirmPassword
+    ) {
+      setFormError("Passwords do not match.");
+      return;
+    }
+
+    if (isRegister && !formValues.terms) {
+      setFormError("Please agree to the terms and privacy policy.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (isRegister) {
+        await register({
+          name: formValues.fullName,
+          email: formValues.email,
+          password: formValues.password,
+        });
+      } else {
+        await login({
+          email: formValues.email,
+          password: formValues.password,
+        });
+      }
+      navigate("/boards", { replace: true });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Authentication failed");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    setFormError("");
+    setFormMessage("");
+    if (!formValues.email.trim()) {
+      setFormError("Enter your email address first.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await authService.requestPasswordReset(formValues.email);
+      setFormMessage(response.data.message);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Unable to request password reset",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleProviderSignIn = async (provider) => {
+    setFormError("");
+    setFormMessage("");
+    setIsSubmitting(true);
+    try {
+      await authService.signInWithProvider(provider);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Social sign-in failed");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <main className="auth-page">
       <section
@@ -118,6 +221,8 @@ const Auth = () => {
                   key={provider.label}
                   type="button"
                   className={`auth-provider ${provider.accent}`}
+                  onClick={() => handleProviderSignIn(provider.label.toLowerCase())}
+                  disabled={isSubmitting}
                 >
                   Continue with {provider.label}
                 </button>
@@ -157,7 +262,7 @@ const Auth = () => {
           <div className="auth-form-body">
             <form
               className="auth-form"
-              onSubmit={(event) => event.preventDefault()}
+              onSubmit={handleSubmit}
             >
               {isRegister && (
                 <label className="auth-field">
@@ -166,6 +271,9 @@ const Auth = () => {
                     type="text"
                     name="fullName"
                     placeholder="Alex Johnson"
+                    value={formValues.fullName}
+                    onChange={handleInputChange}
+                    required
                   />
                 </label>
               )}
@@ -176,12 +284,23 @@ const Auth = () => {
                   type="email"
                   name="email"
                   placeholder="you@example.com"
+                  value={formValues.email}
+                  onChange={handleInputChange}
+                  required
                 />
               </label>
 
               <label className="auth-field">
                 <span>Password</span>
-                <input type="password" name="password" placeholder="password" />
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="password"
+                  value={formValues.password}
+                  onChange={handleInputChange}
+                  minLength={8}
+                  required
+                />
               </label>
 
               {isRegister && (
@@ -191,6 +310,10 @@ const Auth = () => {
                     type="password"
                     name="confirmPassword"
                     placeholder="password"
+                    value={formValues.confirmPassword}
+                    onChange={handleInputChange}
+                    minLength={8}
+                    required
                   />
                 </label>
               )}
@@ -198,23 +321,50 @@ const Auth = () => {
               {!isRegister && (
                 <div className="auth-form-row">
                   <label className="auth-checkbox">
-                    <input type="checkbox" name="rememberMe" />
+                    <input
+                      type="checkbox"
+                      name="rememberMe"
+                      checked={formValues.rememberMe}
+                      onChange={handleInputChange}
+                    />
                     <span>Remember me</span>
-                  </label>
+                    </label>
 
-                  <span className="auth-inline-note">Forgot password?</span>
+                    <button
+                      type="button"
+                      className="auth-inline-note auth-inline-button"
+                      onClick={handlePasswordReset}
+                      disabled={isSubmitting}
+                    >
+                      Forgot password?
+                    </button>
                 </div>
               )}
 
               {isRegister && (
                 <label className="auth-checkbox auth-checkbox--standalone">
-                  <input type="checkbox" name="terms" />
+                  <input
+                    type="checkbox"
+                    name="terms"
+                    checked={formValues.terms}
+                    onChange={handleInputChange}
+                  />
                   <span>I agree to the terms and privacy policy</span>
                 </label>
               )}
 
-              <button type="submit" className="auth-submit">
-                {copy.submitLabel}
+              {formError ? (
+                <div className="auth-form-message auth-form-message--error" role="alert">
+                  {formError}
+                </div>
+              ) : null}
+              {formMessage ? (
+                <div className="auth-form-message" role="status">
+                  {formMessage}
+                </div>
+              ) : null}
+              <button type="submit" className="auth-submit" disabled={isSubmitting}>
+                {isSubmitting ? "Please wait..." : copy.submitLabel}
               </button>
             </form>
           </div>

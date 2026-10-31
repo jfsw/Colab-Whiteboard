@@ -1,6 +1,8 @@
 import cors from "cors";
 import express from "express";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -14,6 +16,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const dataDirectory = path.resolve(__dirname, "../data");
 const boardStoreFilePath = path.join(dataDirectory, "boards.json");
+const authStoreFilePath = path.join(dataDirectory, "auth.json");
+const scrypt = promisify(scryptCallback);
 
 const createEmptyDocumentState = () => ({
   entitiesById: {},
@@ -43,6 +47,21 @@ const boardUpdateSchema = z
       value.content !== undefined,
     { message: "At least one field is required to update board" },
   );
+
+const registerSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(80),
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
+const resetRequestSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address"),
+});
 
 const normalizeContent = (content) => {
   if (!content || typeof content !== "object") {
@@ -108,6 +127,111 @@ const loadBoardStore = async () => {
 
 const boardStore = await loadBoardStore();
 
+const authStoreSchema = {
+  users: [],
+  sessions: {},
+  resetTokens: {},
+};
+
+const persistAuthStore = async (store) => {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeFile(authStoreFilePath, `${JSON.stringify(store, null, 2)}\n`);
+};
+
+const loadAuthStore = async () => {
+  try {
+    const rawFile = await readFile(authStoreFilePath, "utf8");
+    const parsed = JSON.parse(rawFile);
+
+    return {
+      users: Array.isArray(parsed?.users) ? parsed.users : [],
+      sessions:
+        parsed?.sessions && typeof parsed.sessions === "object"
+          ? parsed.sessions
+          : {},
+      resetTokens:
+        parsed?.resetTokens && typeof parsed.resetTokens === "object"
+          ? parsed.resetTokens
+          : {},
+    };
+  } catch (error) {
+    if (!error || error.code !== "ENOENT") {
+      console.warn("Falling back to an empty auth store:", error?.message || error);
+    }
+
+    await persistAuthStore(authStoreSchema);
+    return {
+      users: [],
+      sessions: {},
+      resetTokens: {},
+    };
+  }
+};
+
+const authStore = await loadAuthStore();
+
+const normalizeEmail = (email) => email.trim().toLowerCase();
+
+const createPasswordHash = async (password) => {
+  const salt = randomBytes(16).toString("hex");
+  const derivedKey = await scrypt(password, salt, 64);
+  return `${salt}:${Buffer.from(derivedKey).toString("hex")}`;
+};
+
+const verifyPassword = async (password, storedHash) => {
+  const [salt, storedKey] = String(storedHash).split(":");
+  if (!salt || !storedKey) {
+    return false;
+  }
+
+  const derivedKey = Buffer.from(await scrypt(password, salt, 64));
+  const expectedKey = Buffer.from(storedKey, "hex");
+  return (
+    derivedKey.length === expectedKey.length &&
+    timingSafeEqual(derivedKey, expectedKey)
+  );
+};
+
+const createSession = (userId) => {
+  const token = randomBytes(32).toString("hex");
+  authStore.sessions[token] = {
+    userId,
+    createdAt: new Date().toISOString(),
+  };
+  return token;
+};
+
+const getPublicUser = (user) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+});
+
+const getAuthenticatedUser = (req) => {
+  const authorization = req.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ")
+    ? authorization.slice(7).trim()
+    : "";
+  const session = token ? authStore.sessions[token] : null;
+  const user = session
+    ? authStore.users.find((item) => item.id === session.userId)
+    : null;
+
+  return user ? { token, user } : null;
+};
+
+const requireAuthentication = (req, res, next) => {
+  const authenticated = getAuthenticatedUser(req);
+  if (!authenticated) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+
+  req.authenticatedUser = authenticated.user;
+  req.authToken = authenticated.token;
+  next();
+};
+
 // Generate unique IDs for new boards by incrementing the highest existing
 let nextBoardNumericId =
   boardStore.reduce((highestId, board) => {
@@ -132,12 +256,116 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "colab-whiteboard-backend" });
 });
 
-app.get("/api/boards", (_req, res) => {
+app.post("/api/auth/register", async (req, res) => {
+  const parsedBody = registerSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+    return;
+  }
+
+  const payload = parsedBody.data;
+  const email = normalizeEmail(payload.email);
+  if (authStore.users.some((user) => user.email === email)) {
+    res.status(409).json({ message: "An account with that email already exists" });
+    return;
+  }
+
+  const user = {
+    id: `user-${randomBytes(8).toString("hex")}`,
+    name: payload.name.trim(),
+    email,
+    passwordHash: await createPasswordHash(payload.password),
+    createdAt: new Date().toISOString(),
+  };
+  const token = createSession(user.id);
+  authStore.users.push(user);
+
+  try {
+    await persistAuthStore(authStore);
+    res.status(201).json({ data: { user: getPublicUser(user), token } });
+  } catch (error) {
+    delete authStore.sessions[token];
+    authStore.users.pop();
+    console.error("Failed to persist registered user:", error);
+    res.status(500).json({ message: "Failed to create account" });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const parsedBody = loginSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+    return;
+  }
+
+  const user = authStore.users.find(
+    (item) => item.email === normalizeEmail(parsedBody.data.email),
+  );
+  if (!user || !(await verifyPassword(parsedBody.data.password, user.passwordHash))) {
+    res.status(401).json({ message: "Invalid email or password" });
+    return;
+  }
+
+  const token = createSession(user.id);
+  try {
+    await persistAuthStore(authStore);
+    res.json({ data: { user: getPublicUser(user), token } });
+  } catch (error) {
+    delete authStore.sessions[token];
+    console.error("Failed to persist login session:", error);
+    res.status(500).json({ message: "Failed to start session" });
+  }
+});
+
+app.get("/api/auth/me", requireAuthentication, (req, res) => {
+  res.json({ data: { user: getPublicUser(req.authenticatedUser) } });
+});
+
+app.post("/api/auth/logout", requireAuthentication, async (req, res) => {
+  delete authStore.sessions[req.authToken];
+  await persistAuthStore(authStore);
+  res.status(204).send();
+});
+
+app.post("/api/auth/password-reset", async (req, res) => {
+  const parsedBody = resetRequestSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+    return;
+  }
+
+  const email = normalizeEmail(parsedBody.data.email);
+  const user = authStore.users.find((item) => item.email === email);
+  if (user) {
+    const token = randomBytes(24).toString("hex");
+    authStore.resetTokens[token] = {
+      userId: user.id,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    };
+    await persistAuthStore(authStore);
+  }
+
+  res.json({
+    data: {
+      message:
+        "If an account exists for that email, password reset instructions have been sent.",
+    },
+  });
+});
+
+app.post("/api/auth/social/:provider", (_req, res) => {
+  res.status(501).json({
+    message:
+      "Social sign-in is not configured. Add OAuth credentials before enabling this provider.",
+  });
+});
+
+app.get("/api/boards", requireAuthentication, (_req, res) => {
   res.json({ data: boardStore });
 });
 
 // Retrieve a single board by ID, or return 404 if not found.
-app.get("/api/boards/:id", (req, res) => {
+app.get("/api/boards/:id", requireAuthentication, (req, res) => {
   const board = boardStore.find((item) => item.id === req.params.id);
 
   if (!board) {
@@ -149,7 +377,7 @@ app.get("/api/boards/:id", (req, res) => {
 });
 
 // Create a new board with a unique ID and return it in the response.
-app.post("/api/boards", async (req, res) => {
+app.post("/api/boards", requireAuthentication, async (req, res) => {
   const parsedBody = boardCreateSchema.safeParse(req.body ?? {});
   if (!parsedBody.success) {
     res.status(400).json({ message: parsedBody.error.issues[0]?.message });
@@ -177,7 +405,7 @@ app.post("/api/boards", async (req, res) => {
 });
 
 // Update an existing board's name and/or owner, or return 404 if not found.
-app.put("/api/boards/:id", async (req, res) => {
+app.put("/api/boards/:id", requireAuthentication, async (req, res) => {
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
   if (boardIndex === -1) {
     res.status(404).json({ message: "Board not found" });
@@ -213,7 +441,7 @@ app.put("/api/boards/:id", async (req, res) => {
   }
 });
 
-app.delete("/api/boards/:id", async (req, res) => {
+app.delete("/api/boards/:id", requireAuthentication, async (req, res) => {
   const boardIndex = boardStore.findIndex((item) => item.id === req.params.id);
   if (boardIndex === -1) {
     res.status(404).json({ message: "Board not found" });

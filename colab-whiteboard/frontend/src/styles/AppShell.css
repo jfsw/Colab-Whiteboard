@@ -1,0 +1,28 @@
+.route-transition {
+  animation: route-enter 280ms ease-out both;
+}
+
+.route-loading {
+  min-height: calc(100vh - var(--navbar-height));
+  display: grid;
+  place-items: center;
+  color: var(--color-text-inverse);
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-transition {
+    animation: none;
+  }
+}
