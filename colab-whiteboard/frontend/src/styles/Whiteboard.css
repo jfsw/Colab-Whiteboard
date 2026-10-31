@@ -3,7 +3,7 @@
   --toolbar-height: 80px;
   --panel-ease-smooth: cubic-bezier(0.22, 0.75, 0.22, 1);
   --panel-ease-entrance: cubic-bezier(0.2, 0.85, 0.2, 1);
-  background-color: var(--color-ink);
+  background-color: var(--color-bg);
 }
 
 .whiteboard-inner-container {
@@ -22,8 +22,8 @@
 }
 
 .whiteboard-border-path {
-  stroke: var(--color-line);
-  fill: var(--color-paper);
+  stroke: var(--color-border);
+  fill: var(--color-surface-strong);
   paint-order: stroke;
   backface-visibility: hidden;
   -webkit-font-smoothing: antialiased;
@@ -50,7 +50,7 @@
   position: absolute;
   bottom: 5px;
   left: 4px;
-  background-color: var(--color-paper);
+  background-color: var(--color-surface-strong);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column-reverse;
@@ -64,7 +64,7 @@
   width: var(--toolbar-primary-width);
   min-width: var(--toolbar-primary-width);
   height: 50px;
-  background-color: var(--color-ink);
+  background-color: var(--color-bg);
   display: flex;
   position: relative;
   z-index: 2;
@@ -75,7 +75,7 @@
 
 .whiteboard-toolbar.open .primary-buttons {
   border-radius: 0 0 var(--radius-md) var(--radius-md);
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .toolbar-panel-shell {
@@ -83,7 +83,7 @@
   min-width: var(--toolbar-primary-width);
   height: 0;
   position: relative;
-  background: var(--color-paper);
+  background: var(--color-surface-strong);
   display: flex;
   align-items: stretch;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -98,13 +98,13 @@
 
 .whiteboard-toolbar.shell-popup .toolbar-panel-shell {
   height: 50px;
-  border-color: var(--border-soft);
+  border-color: var(--color-border-soft);
   pointer-events: auto;
 }
 
 .whiteboard-toolbar.shell-chatbot .toolbar-panel-shell {
   height: calc(100vh - var(--navbar-height) - 60px);
-  border-color: var(--border-soft);
+  border-color: var(--color-border-soft);
   pointer-events: auto;
 }
 
@@ -123,7 +123,7 @@
 }
 
 .toolbar-panel-layer--popup {
-  background-color: var(--color-paper);
+  background-color: var(--color-surface-strong);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -183,7 +183,7 @@
 .popup-color input[type="color"] {
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--color-border-soft);
   border-radius: 6px;
   cursor: pointer;
   padding: 0;
@@ -196,13 +196,13 @@
 }
 
 .toolbar-btn {
-  background-color: var(--color-paper);
+  background-color: var(--color-surface-strong);
   width: 50px;
   min-width: 50px;
   height: 50px;
   flex: 0 0 50px;
   border: none;
-  border-right: 1px solid var(--border-soft);
+  border-right: 1px solid var(--color-border-soft);
   cursor: pointer;
   padding: 0;
   display: flex;
@@ -216,7 +216,7 @@
 }
 
 .toolbar-btn:active {
-  background-color: var(--color-paper-muted);
+  background-color: var(--color-surface-muted);
 }
 
 .toolbar-btn:last-child {
@@ -241,8 +241,8 @@
 }
 
 .popup-chip {
-  background-color: var(--color-paper);
-  border: 1px solid var(--border-soft);
+  background-color: var(--color-surface-strong);
+  border: 1px solid var(--color-border-soft);
   border-radius: 8px;
   min-width: 34px;
   height: 34px;
@@ -267,19 +267,19 @@
 }
 
 .popup-chip.active {
-  background-color: var(--color-ink-soft);
-  border-color: var(--color-ink-soft);
-  color: var(--color-paper);
+  background-color: var(--color-bg-raised);
+  border-color: var(--color-bg-raised);
+  color: var(--color-surface-strong);
 }
 
 .toolbar-btn.active {
-  background-color: var(--color-ink-soft);
-  color: var(--color-paper);
+  background-color: var(--color-bg-raised);
+  color: var(--color-surface-strong);
 }
 
 .toolbar-btn.active svg,
 .popup-btn.active svg {
-  color: var(--color-paper);
+  color: var(--color-surface-strong);
 }
 
 .whiteboard-toolbar:not(.open) .toolbar-btn:first-child {
@@ -332,7 +332,7 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--color-border-soft);
 }
 
 .ai-chatbot-eyebrow {
@@ -351,7 +351,7 @@
 }
 
 .ai-chatbot-status {
-  background-color: var(--color-paper-muted);
+  background-color: var(--color-surface-muted);
   border-radius: 999px;
   color: var(--color-text-muted);
   font-size: 11px;
@@ -381,14 +381,14 @@
 
 .ai-chatbot-bubble--assistant {
   align-self: flex-start;
-  background-color: var(--color-paper);
+  background-color: var(--color-surface-strong);
   color: var(--color-text);
 }
 
 .ai-chatbot-bubble--user {
   align-self: flex-end;
-  background-color: var(--color-ink-soft);
-  color: var(--color-paper);
+  background-color: var(--color-bg-raised);
+  color: var(--color-surface-strong);
 }
 
 .ai-chatbot-composer {
@@ -396,15 +396,15 @@
   flex-direction: column;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--color-border-soft);
 }
 
 .ai-chatbot-input {
   width: 100%;
   resize: none;
-  border: 1px solid var(--border-soft);
-  border-radius: 14px;
-  background-color: var(--color-paper);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-strong);
   color: var(--color-text);
   font: inherit;
   padding: 12px 14px;
@@ -429,9 +429,9 @@
 
 .ai-chatbot-send {
   border: none;
-  background-color: var(--color-ink-soft);
+  background-color: var(--color-bg-raised);
   border-radius: 999px;
-  color: var(--color-paper);
+  color: var(--color-surface-strong);
   cursor: pointer;
   font-size: 13px;
   font-weight: 700;
@@ -439,8 +439,8 @@
 }
 
 .toolbar-btn--ai.active {
-  background-color: var(--color-ink-soft);
-  color: var(--color-paper);
+  background-color: var(--color-bg-raised);
+  color: var(--color-surface-strong);
 }
 
 .whiteboard-toolbar.phase-exiting.content-popup .toolbar-panel-layer--popup,
@@ -473,7 +473,7 @@
 }
 
 .whiteboard-toolbar.phase-resizing.shell-closed .toolbar-panel-shell {
-  border-color: var(--border-soft);
+  border-color: var(--color-border-soft);
   transition: height var(--toolbar-resize-ms) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
