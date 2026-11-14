@@ -65,6 +65,7 @@ export const usePointerInteractions = ({
   moveSelectionRef,
   resizeRef,
   eraserRef,
+  clampViewport = (viewport) => viewport,
 }) => {
   const [isPanning, setIsPanning] = useState(false);
   const [isMovingSelection, setIsMovingSelection] = useState(false);
@@ -235,6 +236,7 @@ export const usePointerInteractions = ({
       activeTool,
       brushColor,
       brushSize,
+      clampViewport,
       documentRef,
       draftRef,
       getMousePos,
@@ -262,9 +264,11 @@ export const usePointerInteractions = ({
         const deltaY = screenPoint.y - panRef.current.startScreen.y;
 
         viewportRef.current = {
-          ...viewportRef.current,
-          x: panRef.current.startViewport.x + deltaX,
-          y: panRef.current.startViewport.y + deltaY,
+          ...clampViewport({
+            ...viewportRef.current,
+            x: panRef.current.startViewport.x + deltaX,
+            y: panRef.current.startViewport.y + deltaY,
+          }),
         };
         scheduleRender();
         return;

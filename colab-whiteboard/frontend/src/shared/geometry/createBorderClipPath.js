@@ -127,7 +127,8 @@ export const createWhiteboardClipPath = ({
   strokeWidth = 5,
   borderRadius = 20,
   toolbarMargin = 10,
-  headerMargin = 10,
+  headerMargin = 5,
+  minimapMargin = 5,
 }) => {
   const { inset, left, top, right, bottom } = createInsetBounds({
     width,
@@ -154,20 +155,30 @@ export const createWhiteboardClipPath = ({
     bottom,
     borderRadius,
   });
+  // The board actions bar is centered at the bottom, so its notch opens upward.
+  const headerNotchWidth = headerWidth + 8;
   const headerNotchLeft = clamp(
-    right - headerWidth - headerMargin - inset,
-    left + radius * 2,
+    (left + right - headerNotchWidth) / 2,
+    left + radius,
     right - radius * 2,
   );
-  const headerNotchBottom = clamp(
-    top + headerHeight + headerMargin + inset,
+  const headerNotchRight = clamp(
+    headerNotchLeft + headerNotchWidth,
+    headerNotchLeft + radius * 2,
+    right - radius,
+  );
+  const headerNotchTop = clamp(
+    bottom - headerHeight - headerMargin - inset,
     top + radius * 2,
     bottom - radius,
   );
   const headerNotchRadius = clamp(
     radius,
     0,
-    Math.min((right - headerNotchLeft) / 2, (headerNotchBottom - top) / 2),
+    Math.min(
+      (headerNotchRight - headerNotchLeft) / 2,
+      (bottom - headerNotchTop) / 2,
+    ),
   );
   const toolbarNotchRadius = clamp(
     radius,
@@ -175,12 +186,12 @@ export const createWhiteboardClipPath = ({
     Math.min((toolbarNotchRight - left) / 2, (bottom - notchTop) / 2),
   );
   const minimapNotchLeft = clamp(
-    right - minimapWidth - toolbarMargin - inset,
+    right - minimapWidth - minimapMargin - inset,
     left + radius * 2,
     right - radius * 2,
   );
   const minimapNotchTop = clamp(
-    bottom - minimapHeight - toolbarMargin - inset,
+    bottom - minimapHeight - minimapMargin - inset,
     top + radius * 2,
     bottom - radius * 2,
   );
@@ -192,25 +203,34 @@ export const createWhiteboardClipPath = ({
 
   return `
     M ${left + radius} ${top}
-    L ${headerNotchLeft - headerNotchRadius} ${top}
-    Q ${headerNotchLeft} ${top} ${headerNotchLeft} ${top + headerNotchRadius}
-    L ${headerNotchLeft} ${headerNotchBottom - headerNotchRadius}
-    Q ${headerNotchLeft} ${headerNotchBottom} ${headerNotchLeft + headerNotchRadius} ${headerNotchBottom}
-    L ${right - headerNotchRadius} ${headerNotchBottom}
-    Q ${right} ${headerNotchBottom} ${right} ${headerNotchBottom - headerNotchRadius}
-    L ${right} ${minimapNotchTop + minimapNotchRadius}
-    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${right - minimapNotchRadius} ${minimapNotchTop}
+    L ${right - radius} ${top}
+
+    A ${radius} ${radius} 0 0 1 ${right} ${top + radius}
+    L ${right} ${minimapNotchTop - minimapNotchRadius}
+
+    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 1 ${right - minimapNotchRadius} ${minimapNotchTop}
     L ${minimapNotchLeft + minimapNotchRadius} ${minimapNotchTop}
     A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${minimapNotchLeft} ${minimapNotchTop + minimapNotchRadius}
     L ${minimapNotchLeft} ${bottom - minimapNotchRadius}
-    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 0 ${minimapNotchLeft + minimapNotchRadius} ${bottom}
-    L ${toolbarNotchRight + toolbarNotchRadius} ${bottom}
+    A ${minimapNotchRadius} ${minimapNotchRadius} 0 0 1 ${minimapNotchLeft - minimapNotchRadius} ${bottom}
+    L ${headerNotchRight + headerNotchRadius} ${bottom}
+
+    A ${headerNotchRadius} ${headerNotchRadius} 0 0 1 ${headerNotchRight} ${bottom - headerNotchRadius}
+    L ${headerNotchRight} ${headerNotchTop + headerNotchRadius}
+    A ${headerNotchRadius} ${headerNotchRadius} 0 0 0 ${headerNotchRight - headerNotchRadius} ${headerNotchTop}
+    L ${headerNotchLeft + headerNotchRadius} ${headerNotchTop}
+    A ${headerNotchRadius} ${headerNotchRadius} 0 0 0 ${headerNotchLeft} ${headerNotchTop + headerNotchRadius}
+    L ${headerNotchLeft} ${bottom - headerNotchRadius}
+    A ${headerNotchRadius} ${headerNotchRadius} 0 0 1 ${headerNotchLeft - headerNotchRadius} ${bottom}
+
     L ${toolbarNotchRight + toolbarNotchRadius} ${bottom}
     A ${toolbarNotchRadius} ${toolbarNotchRadius} 0 0 1 ${toolbarNotchRight} ${bottom - toolbarNotchRadius}
     L ${toolbarNotchRight} ${notchTop + toolbarNotchRadius}
     A ${toolbarNotchRadius} ${toolbarNotchRadius} 0 0 0 ${toolbarNotchRight - toolbarNotchRadius} ${notchTop}
+
     L ${left + radius} ${notchTop}
     A ${radius} ${radius} 0 0 1 ${left} ${notchTop - radius}
+
     L ${left} ${top + radius}
     A ${radius} ${radius} 0 0 1 ${left + radius} ${top}
     Z

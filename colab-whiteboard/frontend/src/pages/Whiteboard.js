@@ -184,10 +184,26 @@ const Whiteboard = () => {
   const [isBoardLoading, setIsBoardLoading] = useState(Boolean(boardId));
   const [loadError, setLoadError] = useState("");
   const [boardName, setBoardName] = useState("Untitled board");
-  const importInputRef = useRef(null);
+  const [boardSize, setBoardSize] = useState({ width: 1600, height: 900 });
+  const [isBoardResizeMode, setIsBoardResizeMode] = useState(false);
+  const [resizePreviewSize, setResizePreviewSize] = useState(null);
+  const boardResizeRef = useRef(null);
+  const [isExportPopupOpen, setIsExportPopupOpen] = useState(false);
+  const [exportMode, setExportMode] = useState("full");
+  const [exportCrop, setExportCrop] = useState({
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 600,
+  });
+  const [exportPreviewUrl, setExportPreviewUrl] = useState("");
+  const exportPreviewRef = useRef(null);
+  const cropInteractionRef = useRef(null);
+  const [isUsersPopupOpen, setIsUsersPopupOpen] = useState(false);
   const isBoardReadyRef = useRef(false);
   const collaborationSendRef = useRef(() => false);
   const [remoteCursors, setRemoteCursors] = useState({});
+  const renderedBoardSize = resizePreviewSize || boardSize;
   const {
     isSaving: isBoardSaving,
     saveError,
@@ -250,7 +266,10 @@ const Whiteboard = () => {
     zoomIn,
     zoomOut,
     resetZoom,
+    centerOnWorldPoint,
+    exportPng,
   } = useWhiteboardCanvas({
+    boardSize: renderedBoardSize,
     visualPanelMode: visualPanelModeForCanvas,
     panelShellMode: shellMode,
     panelPhase: phase,
@@ -276,6 +295,15 @@ const Whiteboard = () => {
     },
     [replaceDocumentState],
   );
+  const handleRemoteBoardSize = useCallback((nextSize) => {
+    if (
+      Number.isInteger(nextSize?.width) &&
+      Number.isInteger(nextSize?.height)
+    ) {
+      setBoardSize({ width: nextSize.width, height: nextSize.height });
+      setResizePreviewSize(null);
+    }
+  }, []);
   const handleRemoteCursor = useCallback((cursor) => {
     setRemoteCursors((current) => {
       const next = { ...current };
@@ -297,13 +325,38 @@ const Whiteboard = () => {
     collaborationError,
     sendDocument,
     sendCursor,
+    sendBoardSize,
   } = useBoardCollaboration({
     boardId,
     user,
     onRemoteDocument: handleRemoteDocument,
     onRemoteCursor: handleRemoteCursor,
+    onRemoteBoardSize: handleRemoteBoardSize,
   });
   collaborationSendRef.current = sendDocument;
+
+  const onlineUsers = useMemo(
+    () => [
+      { id: user?.id || "self", name: user?.name || "You", isSelf: true },
+      ...participants.map((participant) => ({
+        id: participant.id,
+        name: participant.name,
+        isSelf: false,
+      })),
+    ],
+    [participants, user],
+  );
+
+  const setHeaderPopup = (popup) => {
+    setIsUsersPopupOpen(popup === "users");
+    setIsBoardResizeMode(popup === "resize");
+    setIsExportPopupOpen(popup === "export");
+    if (popup === "resize") {
+      setResizePreviewSize(boardSize);
+    } else if (popup !== "resize") {
+      setResizePreviewSize(null);
+    }
+  };
 
   useEffect(() => {
     resetAutosave();
@@ -334,6 +387,17 @@ const Whiteboard = () => {
         );
 
         setBoardName(board?.name || "Untitled board");
+        const nextBoardSize = {
+          width: Number.isInteger(board?.width) ? board.width : 1600,
+          height: Number.isInteger(board?.height) ? board.height : 900,
+        };
+        setBoardSize(nextBoardSize);
+        setExportCrop({
+          x: 0,
+          y: 0,
+          width: Math.min(800, nextBoardSize.width),
+          height: Math.min(600, nextBoardSize.height),
+        });
         replaceDocumentState(nextDocumentState);
         setHasBoardsFlag(true);
         setLastOpenedBoardId(boardId);
@@ -391,52 +455,192 @@ const Whiteboard = () => {
     setBrushSize(Array.isArray(value) ? value[0] : value);
   };
 
-  const downloadFile = (name, content, type) => {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportJson = () => {
-    downloadFile(
-      `${boardName.replace(/\s+/g, "-").toLowerCase()}.json`,
-      JSON.stringify(documentState, null, 2),
-      "application/json",
-    );
-  };
-
   const handleExportPng = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) {
+    const dataUrl = exportPng({
+      mode: exportMode,
+      crop: exportMode === "crop" ? exportCrop : undefined,
+    });
+    if (!dataUrl) {
       return;
     }
+
     const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
+    link.href = dataUrl;
     link.download = `${boardName.replace(/\s+/g, "-").toLowerCase()}.png`;
     link.click();
+    setHeaderPopup(null);
   };
 
-  const handleImportJson = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) {
+  const handleBoardResizePointerDown = (event, direction) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const interaction = {
+      direction,
+      startX: event.clientX,
+      startY: event.clientY,
+      initialSize: boardSize,
+    };
+    boardResizeRef.current = interaction;
+    setResizePreviewSize(boardSize);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    const handleMove = (moveEvent) => {
+      const scale = Math.max(camera.scale, 0.01);
+      const deltaWidth = (moveEvent.clientX - interaction.startX) / scale;
+      const deltaHeight = (moveEvent.clientY - interaction.startY) / scale;
+      const nextSize = {
+        width:
+          interaction.direction === "height"
+            ? interaction.initialSize.width
+            : Math.min(
+                10000,
+                Math.max(
+                  320,
+                  Math.round(interaction.initialSize.width + deltaWidth),
+                ),
+              ),
+        height:
+          interaction.direction === "width"
+            ? interaction.initialSize.height
+            : Math.min(
+                10000,
+                Math.max(
+                  240,
+                  Math.round(interaction.initialSize.height + deltaHeight),
+                ),
+              ),
+      };
+      interaction.latestSize = nextSize;
+      setResizePreviewSize(nextSize);
+    };
+
+    const handleUp = () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      boardResizeRef.current = null;
+    };
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp, { once: true });
+  };
+
+  const handleBoardResizeDone = async () => {
+    const nextSize = resizePreviewSize || boardSize;
+    const previousSize = boardSize;
+    setBoardSize(nextSize);
+    setResizePreviewSize(null);
+    setIsBoardResizeMode(false);
+
+    if (
+      !boardId ||
+      (nextSize.width === previousSize.width &&
+        nextSize.height === previousSize.height)
+    ) {
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const imported = normalizeDocumentState(JSON.parse(reader.result));
-        replaceDocumentState(imported);
-        enqueueSave(imported);
-      } catch {
-        setSaveError("Could not import that JSON whiteboard file.");
-      }
+
+    try {
+      await boardsService.update(boardId, nextSize);
+      sendBoardSize(nextSize);
+    } catch (error) {
+      setBoardSize(previousSize);
+      setSaveError(
+        error instanceof Error ? error.message : "Unable to save board size",
+      );
+    }
+  };
+
+  const updateResizePreviewDimension = (key, value) => {
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue)) {
+      return;
+    }
+
+    setResizePreviewSize((current) => ({
+      ...(current || boardSize),
+      [key]: Math.min(
+        key === "width" ? 10000 : 10000,
+        Math.max(key === "width" ? 320 : 240, Math.round(numericValue)),
+      ),
+    }));
+  };
+
+  useEffect(() => {
+    if (!isExportPopupOpen) {
+      return;
+    }
+
+    setExportPreviewUrl(exportPng({ mode: "full" }) || "");
+  }, [documentStateVersion, exportPng, isExportPopupOpen]);
+
+  const updateExportCrop = (key, value) => {
+    setExportCrop((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleCropPointerDown = (event, interaction = "move") => {
+    if (!exportPreviewRef.current) {
+      return;
+    }
+
+    event.preventDefault();
+    const crop = {
+      x: Number(exportCrop.x) || 0,
+      y: Number(exportCrop.y) || 0,
+      width: Number(exportCrop.width) || 1,
+      height: Number(exportCrop.height) || 1,
     };
-    reader.readAsText(file);
+    cropInteractionRef.current = {
+      interaction,
+      startX: event.clientX,
+      startY: event.clientY,
+      crop,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleCropPointerMove = (event) => {
+    const interaction = cropInteractionRef.current;
+    const preview = exportPreviewRef.current;
+    if (!interaction || !preview) {
+      return;
+    }
+
+    const rect = preview.getBoundingClientRect();
+    const scaleX = boardSize.width / rect.width;
+    const scaleY = boardSize.height / rect.height;
+    const deltaX = (event.clientX - interaction.startX) * scaleX;
+    const deltaY = (event.clientY - interaction.startY) * scaleY;
+    const { crop } = interaction;
+
+    if (interaction.interaction === "resize") {
+      setExportCrop((current) => ({
+        ...current,
+        width: Math.round(
+          Math.max(1, Math.min(boardSize.width - crop.x, crop.width + deltaX)),
+        ),
+        height: Math.round(
+          Math.max(
+            1,
+            Math.min(boardSize.height - crop.y, crop.height + deltaY),
+          ),
+        ),
+      }));
+      return;
+    }
+
+    setExportCrop((current) => ({
+      ...current,
+      x: Math.round(
+        Math.max(0, Math.min(boardSize.width - crop.width, crop.x + deltaX)),
+      ),
+      y: Math.round(
+        Math.max(0, Math.min(boardSize.height - crop.height, crop.y + deltaY)),
+      ),
+    }));
+  };
+
+  const handleCropPointerUp = () => {
+    cropInteractionRef.current = null;
   };
 
   const boardStatus = isBoardLoading
@@ -462,14 +666,8 @@ const Whiteboard = () => {
       (currentBounds, item) => ({
         minX: Math.min(currentBounds.minX, item.bounds.x),
         minY: Math.min(currentBounds.minY, item.bounds.y),
-        maxX: Math.max(
-          currentBounds.maxX,
-          item.bounds.x + item.bounds.width,
-        ),
-        maxY: Math.max(
-          currentBounds.maxY,
-          item.bounds.y + item.bounds.height,
-        ),
+        maxX: Math.max(currentBounds.maxX, item.bounds.x + item.bounds.width),
+        maxY: Math.max(currentBounds.maxY, item.bounds.y + item.bounds.height),
       }),
       { minX: 0, minY: 0, maxX: 1000, maxY: 700 },
     );
@@ -484,14 +682,14 @@ const Whiteboard = () => {
     height: camera.height / camera.scale,
   };
   const minimapWorldBounds = {
-    minX: Math.min(minimapBounds.minX, cameraWorldBounds.x),
-    minY: Math.min(minimapBounds.minY, cameraWorldBounds.y),
+    minX: Math.min(0, cameraWorldBounds.x),
+    minY: Math.min(0, cameraWorldBounds.y),
     maxX: Math.max(
-      minimapBounds.maxX,
+      boardSize.width,
       cameraWorldBounds.x + cameraWorldBounds.width,
     ),
     maxY: Math.max(
-      minimapBounds.maxY,
+      boardSize.height,
       cameraWorldBounds.y + cameraWorldBounds.height,
     ),
   };
@@ -504,29 +702,311 @@ const Whiteboard = () => {
     minimapWorldBounds.maxY - minimapWorldBounds.minY,
   );
 
+  const handleMinimapClick = useCallback(
+    (event) => {
+      const svg = event.currentTarget;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) {
+        return;
+      }
+
+      const worldPoint = {
+        x:
+          minimapWorldBounds.minX +
+          ((event.clientX - rect.left) / rect.width) *
+            (minimapWorldBounds.maxX - minimapWorldBounds.minX),
+        y:
+          minimapWorldBounds.minY +
+          ((event.clientY - rect.top) / rect.height) *
+            (minimapWorldBounds.maxY - minimapWorldBounds.minY),
+      };
+      centerOnWorldPoint(worldPoint);
+    },
+    [centerOnWorldPoint, minimapWorldBounds],
+  );
+
   return (
     <div className="whiteboard-container">
       <header ref={headerRef} className="whiteboard-header">
-        <h1>{boardName}</h1>
-        <div className="whiteboard-header-actions">
-          <button type="button" onClick={zoomOut} title="Zoom out">−</button>
-          <span>{Math.round(camera.scale * 100)}%</span>
-          <button type="button" onClick={zoomIn} title="Zoom in">+</button>
-          <button type="button" onClick={resetZoom}>Reset view</button>
-          <button type="button" onClick={handleExportJson}>Export JSON</button>
-          <button type="button" onClick={handleExportPng}>Export PNG</button>
-          <button type="button" onClick={() => importInputRef.current?.click()}>
-            Import JSON
-          </button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={handleImportJson}
-          />
+        <div
+          id="whiteboard-users-popup"
+          className={`whiteboard-users-popup ${isUsersPopupOpen ? "is-open" : ""}`}
+          role="region"
+          aria-label="Users online"
+          aria-hidden={!isUsersPopupOpen}
+        >
+          <div className="whiteboard-users-popup-list">
+            {onlineUsers.map((onlineUser) => (
+              <span className="whiteboard-users-popup-user" key={onlineUser.id}>
+                <span className="whiteboard-users-popup-dot" />
+                {onlineUser.name}
+                {onlineUser.isSelf ? " (you)" : ""}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div
+          className={`whiteboard-users-popup whiteboard-resize-popup ${
+            isBoardResizeMode ? "is-open" : ""
+          }`}
+          role="region"
+          aria-label="Resize whiteboard"
+          aria-hidden={!isBoardResizeMode}
+        >
+          <div className="whiteboard-resize-popup-content">
+            <label>
+              Width
+              <input
+                type="number"
+                min="320"
+                max="10000"
+                value={(resizePreviewSize || boardSize).width}
+                onChange={(event) =>
+                  updateResizePreviewDimension("width", event.target.value)
+                }
+              />
+            </label>
+            <span>×</span>
+            <label>
+              Height
+              <input
+                type="number"
+                min="240"
+                max="10000"
+                value={(resizePreviewSize || boardSize).height}
+                onChange={(event) =>
+                  updateResizePreviewDimension("height", event.target.value)
+                }
+              />
+            </label>
+            <button type="button" onClick={handleBoardResizeDone}>
+              Done resizing
+            </button>
+          </div>
+        </div>
+        <div
+          className={`whiteboard-export-overlay ${
+            isExportPopupOpen ? "is-open" : ""
+          }`}
+          role="region"
+          aria-label="Export board"
+          aria-hidden={!isExportPopupOpen}
+        >
+          <div
+            className="whiteboard-export-popup"
+            role="dialog"
+            aria-labelledby="whiteboard-export-title"
+          >
+            <div className="whiteboard-export-heading">
+              <strong id="whiteboard-export-title">Export board</strong>
+              <button
+                type="button"
+                className="whiteboard-export-close"
+                onClick={() => setHeaderPopup(null)}
+                aria-label="Close export popup"
+              >
+                ×
+              </button>
+            </div>
+            <div className="whiteboard-export-options">
+              <label>
+                <input
+                  type="radio"
+                  name="export-mode"
+                  checked={exportMode === "full"}
+                  onChange={() => setExportMode("full")}
+                />
+                Full board ({boardSize.width} × {boardSize.height})
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="export-mode"
+                  checked={exportMode === "crop"}
+                  onChange={() => setExportMode("crop")}
+                />
+                Crop an area
+              </label>
+            </div>
+            {exportMode === "crop" ? (
+              <>
+                <div
+                  ref={exportPreviewRef}
+                  className="whiteboard-export-preview"
+                  style={{
+                    backgroundImage: exportPreviewUrl
+                      ? `url(${exportPreviewUrl})`
+                      : undefined,
+                    aspectRatio: `${boardSize.width} / ${boardSize.height}`,
+                  }}
+                  onPointerMove={handleCropPointerMove}
+                  onPointerUp={handleCropPointerUp}
+                  onPointerCancel={handleCropPointerUp}
+                >
+                  <div
+                    className="whiteboard-export-crop-selection"
+                    style={{
+                      left: `${(Number(exportCrop.x) / boardSize.width) * 100}%`,
+                      top: `${(Number(exportCrop.y) / boardSize.height) * 100}%`,
+                      width: `${(Number(exportCrop.width) / boardSize.width) * 100}%`,
+                      height: `${(Number(exportCrop.height) / boardSize.height) * 100}%`,
+                    }}
+                    onPointerDown={(event) => handleCropPointerDown(event)}
+                  >
+                    <span>Drag to move</span>
+                    <button
+                      type="button"
+                      className="whiteboard-export-crop-handle"
+                      aria-label="Resize crop area"
+                      onPointerDown={(event) => {
+                        event.stopPropagation();
+                        handleCropPointerDown(event, "resize");
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="whiteboard-export-crop-fields">
+                  {["x", "y", "width", "height"].map((key) => (
+                    <label key={key}>
+                      {key}
+                      <input
+                        type="number"
+                        min="0"
+                        value={exportCrop[key]}
+                        onChange={(event) =>
+                          updateExportCrop(key, event.target.value)
+                        }
+                      />
+                    </label>
+                  ))}
+                  <small>
+                    Drag the highlighted area or its corner to adjust the crop.
+                  </small>
+                </div>
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="whiteboard-export-submit"
+              onClick={handleExportPng}
+            >
+              Download PNG
+            </button>
+          </div>
+        </div>
+        <div className="whiteboard-header-main">
+          <div className="whiteboard-live-status" aria-live="polite">
+            {connectionState === "connected" ? (
+              <button
+                type="button"
+                className="whiteboard-online-count"
+                data-active={isUsersPopupOpen ? "true" : undefined}
+                onClick={() =>
+                  setHeaderPopup(isUsersPopupOpen ? null : "users")
+                }
+                aria-expanded={isUsersPopupOpen}
+                aria-controls="whiteboard-users-popup"
+                title="Show users online"
+              >
+                <span className="whiteboard-collaboration-dot whiteboard-collaboration-dot--connected" />
+                <span className="whiteboard-toolbar-label">
+                  {onlineUsers.length} online
+                </span>
+              </button>
+            ) : connectionState === "connecting" ? (
+              <>
+                <span className="whiteboard-collaboration-dot" />
+                Connecting...
+              </>
+            ) : (
+              <>
+                <span className="whiteboard-collaboration-dot whiteboard-collaboration-dot--offline" />
+                Offline
+              </>
+            )}
+            {collaborationError ? (
+              <span className="whiteboard-collaboration-error">
+                {collaborationError}
+              </span>
+            ) : null}
+          </div>
+          <div className="whiteboard-header-actions">
+            <button
+              type="button"
+              className={isBoardResizeMode ? "is-active" : ""}
+              onClick={() =>
+                setHeaderPopup(isBoardResizeMode ? null : "resize")
+              }
+              aria-label="Change whiteboard size"
+            >
+              <span className="whiteboard-toolbar-label">
+                {isBoardResizeMode ? "Close resize" : "Resize board"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={isExportPopupOpen ? "is-active" : ""}
+              onClick={() =>
+                setHeaderPopup(isExportPopupOpen ? null : "export")
+              }
+              aria-expanded={isExportPopupOpen}
+            >
+              <span className="whiteboard-toolbar-label">Export PNG</span>
+            </button>
+          </div>
         </div>
       </header>
+      {isBoardResizeMode ? (
+        <div
+          className="whiteboard-resize-controls"
+          aria-label="Resize whiteboard"
+        >
+          <div
+            className="whiteboard-resize-size-indicator"
+            style={{
+              left: camera.x + renderedBoardSize.width * camera.scale - 92,
+              top: camera.y + renderedBoardSize.height * camera.scale + 12,
+            }}
+            aria-live="polite"
+          >
+            {(resizePreviewSize || boardSize).width} ×{" "}
+            {(resizePreviewSize || boardSize).height}
+          </div>
+          <div
+            className="whiteboard-resize-handle whiteboard-resize-handle--right"
+            style={{
+              left: camera.x + renderedBoardSize.width * camera.scale - 8,
+              top:
+                camera.y + (renderedBoardSize.height * camera.scale) / 2 - 24,
+            }}
+            onPointerDown={(event) =>
+              handleBoardResizePointerDown(event, "width")
+            }
+          />
+          <div
+            className="whiteboard-resize-handle whiteboard-resize-handle--bottom"
+            style={{
+              left:
+                camera.x + (renderedBoardSize.width * camera.scale) / 2 - 24,
+              top: camera.y + renderedBoardSize.height * camera.scale - 8,
+            }}
+            onPointerDown={(event) =>
+              handleBoardResizePointerDown(event, "height")
+            }
+          />
+          <div
+            className="whiteboard-resize-handle whiteboard-resize-handle--corner"
+            style={{
+              left: camera.x + renderedBoardSize.width * camera.scale - 14,
+              top: camera.y + renderedBoardSize.height * camera.scale - 14,
+            }}
+            onPointerDown={(event) =>
+              handleBoardResizePointerDown(event, "both")
+            }
+          />
+        </div>
+      ) : null}
       {boardId && boardStatus ? (
         <div
           className="whiteboard-board-status"
@@ -547,51 +1027,57 @@ const Whiteboard = () => {
       ) : null}
       <div ref={containerRef} className="whiteboard-inner-container">
         <div ref={minimapRef} className="whiteboard-collaboration-dock">
-          <div className="whiteboard-collaboration-status" aria-live="polite">
-            <span
-              className={`whiteboard-collaboration-dot whiteboard-collaboration-dot--${connectionState}`}
-            />
-            {connectionState === "connected"
-              ? `${participants.length + 1} collaborator${participants.length === 0 ? "" : "s"}`
-              : connectionState === "connecting"
-                ? "Connecting..."
-                : "Offline mode"}
-            {collaborationError ? (
-              <span className="whiteboard-collaboration-error">
-                {collaborationError}
-              </span>
-            ) : null}
-          </div>
-          <div className="whiteboard-collaborators" aria-label="Collaborators">
-            <span className="whiteboard-collaborators-label">Here now</span>
-            <span className="whiteboard-collaborator whiteboard-collaborator--self">
-              {user?.name || "You"}
-            </span>
-            {participants.map((participant) => (
-              <span className="whiteboard-collaborator" key={participant.id}>
-                {participant.name}
-              </span>
-            ))}
+          <div className="whiteboard-minimap-meta">
+            <div className="whiteboard-minimap-board">
+              <span className="whiteboard-minimap-eyebrow">Board</span>
+              <strong title={boardName}>{boardName}</strong>
+            </div>
+            <div
+              className="whiteboard-zoom-controls"
+              aria-label="Zoom controls"
+            >
+              <button type="button" onClick={zoomOut} title="Zoom out">
+                <span className="whiteboard-toolbar-label">−</span>
+              </button>
+              <span>{Math.round(camera.scale * 100)}%</span>
+              <button type="button" onClick={zoomIn} title="Zoom in">
+                <span className="whiteboard-toolbar-label">+</span>
+              </button>
+              <button type="button" onClick={resetZoom} title="Reset view">
+                <span className="whiteboard-toolbar-label">Reset</span>
+              </button>
+            </div>
           </div>
           <div className="whiteboard-minimap" aria-label="Board minimap">
-          <div className="whiteboard-minimap-title">Minimap</div>
-          <svg
-            key={documentStateVersion}
-            viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}
-            preserveAspectRatio="xMidYMid meet"
-          >
-            {minimapEntities.map(({ entity }) =>
-              getMinimapEntity(entity, minimapWorldBounds),
-            )}
-            <rect
-              className="whiteboard-minimap-viewport"
-              x={cameraWorldBounds.x - minimapWorldBounds.minX}
-              y={cameraWorldBounds.y - minimapWorldBounds.minY}
-              width={Math.max(1, cameraWorldBounds.width)}
-              height={Math.max(1, cameraWorldBounds.height)}
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+            <div className="whiteboard-minimap-title">Minimap</div>
+            <svg
+              role="button"
+              tabIndex={0}
+              aria-label="Navigate whiteboard"
+              onClick={handleMinimapClick}
+              key={documentStateVersion}
+              viewBox={`0 0 ${minimapWidth} ${minimapHeight}`}
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <rect
+                className="whiteboard-minimap-board-bounds"
+                x={-minimapWorldBounds.minX}
+                y={-minimapWorldBounds.minY}
+                width={boardSize.width}
+                height={boardSize.height}
+              />
+              {minimapEntities.map(({ entity }) =>
+                getMinimapEntity(entity, minimapWorldBounds),
+              )}
+              <rect
+                className="whiteboard-minimap-viewport"
+                x={cameraWorldBounds.x - minimapWorldBounds.minX}
+                y={cameraWorldBounds.y - minimapWorldBounds.minY}
+                width={Math.max(1, cameraWorldBounds.width)}
+                height={Math.max(1, cameraWorldBounds.height)}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
           </div>
         </div>
         {Object.values(remoteCursors).map((cursor) => (
@@ -633,7 +1119,11 @@ const Whiteboard = () => {
           onMouseDown={startDrawing}
           onMouseMove={handleCanvasMouseMove}
           onMouseUp={stopDrawing}
-          onMouseLeave={stopDrawing}
+          onMouseLeave={() => {
+            if (!isPanning) {
+              stopDrawing();
+            }
+          }}
           onDoubleClick={handleCanvasDoubleClick}
           onWheel={handleWheel}
         />

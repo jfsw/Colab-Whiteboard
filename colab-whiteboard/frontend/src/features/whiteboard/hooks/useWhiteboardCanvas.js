@@ -16,6 +16,7 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 4;
 const ZOOM_STEP_IN = 1.1;
 const ZOOM_STEP_OUT = 0.9;
+const BOARD_EDGE_MARGIN = 512;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -37,6 +38,7 @@ export const useWhiteboardCanvas = ({
   visualPanelMode = "closed",
   panelShellMode = "closed",
   panelPhase = "idle",
+  boardSize = { width: 1600, height: 900 },
   onDocumentChange = () => {},
 } = {}) => {
   const canvasRef = useRef(null);
@@ -161,19 +163,117 @@ export const useWhiteboardCanvas = ({
     [],
   );
 
+  const clampViewport = useCallback(
+    (viewport) => {
+      const canvas = canvasRef.current;
+      if (!canvas) {
+        return viewport;
+      }
+
+      const boardWidth = boardSize.width * viewport.scale;
+      const boardHeight = boardSize.height * viewport.scale;
+      // Center boards smaller than the viewport, while retaining a small
+      // Photoshop-style overscroll area for panning around them.
+      const centeredX = (canvas.width - boardWidth) / 2;
+      const centeredY = (canvas.height - boardHeight) / 2;
+      const xMin =
+        boardWidth < canvas.width
+          ? centeredX - BOARD_EDGE_MARGIN
+          : canvas.width - boardWidth - BOARD_EDGE_MARGIN;
+      const xMax =
+        boardWidth < canvas.width
+          ? centeredX + BOARD_EDGE_MARGIN
+          : BOARD_EDGE_MARGIN;
+      const yMin =
+        boardHeight < canvas.height
+          ? centeredY - BOARD_EDGE_MARGIN
+          : canvas.height - boardHeight - BOARD_EDGE_MARGIN;
+      const yMax =
+        boardHeight < canvas.height
+          ? centeredY + BOARD_EDGE_MARGIN
+          : BOARD_EDGE_MARGIN;
+
+      return {
+        ...viewport,
+        x: clamp(viewport.x, xMin, xMax),
+        y: clamp(viewport.y, yMin, yMax),
+      };
+    },
+    [boardSize.height, boardSize.width],
+  );
+
   const renderScene = useCallback(() => {
     renderWhiteboardScene({
       canvas: canvasRef.current,
       ctx: contextRef.current,
       clipPath: clipPathRef.current,
       viewport: viewportRef.current,
+      boardSize,
       documentState: documentRef.current,
       selectionIds: selectionRef.current,
       draft: draftRef.current,
       marquee: marqueeRef.current,
       eraserPreview: eraserRef.current,
     });
-  }, []);
+  }, [boardSize.height, boardSize.width]);
+
+  const exportPng = useCallback(
+    ({ mode = "full", crop } = {}) => {
+      const sourceCanvas = canvasRef.current;
+      if (!sourceCanvas) {
+        return null;
+      }
+
+      const fullWidth = boardSize.width;
+      const fullHeight = boardSize.height;
+      const exportBounds =
+        mode === "crop" && crop
+          ? {
+              x: clamp(Number(crop.x) || 0, 0, fullWidth - 1),
+              y: clamp(Number(crop.y) || 0, 0, fullHeight - 1),
+              width: clamp(Number(crop.width) || fullWidth, 1, fullWidth),
+              height: clamp(Number(crop.height) || fullHeight, 1, fullHeight),
+            }
+          : { x: 0, y: 0, width: fullWidth, height: fullHeight };
+      exportBounds.width = Math.min(
+        exportBounds.width,
+        fullWidth - exportBounds.x,
+      );
+      exportBounds.height = Math.min(
+        exportBounds.height,
+        fullHeight - exportBounds.y,
+      );
+
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = Math.round(exportBounds.width);
+      exportCanvas.height = Math.round(exportBounds.height);
+      const exportContext = exportCanvas.getContext("2d");
+      if (!exportContext) {
+        return null;
+      }
+
+      renderWhiteboardScene({
+        canvas: exportCanvas,
+        ctx: exportContext,
+        viewport: {
+          x: -exportBounds.x,
+          y: -exportBounds.y,
+          scale: 1,
+        },
+        boardSize: { width: fullWidth, height: fullHeight },
+        documentState: documentRef.current,
+        selectionIds: [],
+        draft: null,
+        marquee: null,
+        eraserPreview: null,
+        showGrid: false,
+        backgroundColor: "#ffffff",
+      });
+
+      return exportCanvas.toDataURL("image/png");
+    },
+    [boardSize.height, boardSize.width],
+  );
 
   const scheduleRender = useCallback(() => {
     if (renderRafRef.current !== null) {
@@ -281,16 +381,16 @@ export const useWhiteboardCanvas = ({
       const worldX = (screenPoint.x - viewportRef.current.x) / currentScale;
       const worldY = (screenPoint.y - viewportRef.current.y) / currentScale;
 
-      viewportRef.current = {
+      viewportRef.current = clampViewport({
         x: screenPoint.x - worldX * nextScale,
         y: screenPoint.y - worldY * nextScale,
         scale: nextScale,
-      };
+      });
 
       setZoomLevel(nextScale);
       scheduleRender();
     },
-    [scheduleRender],
+    [clampViewport, scheduleRender],
   );
 
   const handleWheel = useCallback(
@@ -328,14 +428,32 @@ export const useWhiteboardCanvas = ({
     if (!canvas) {
       return;
     }
-    viewportRef.current = {
-      x: canvas.width / 2 - (canvas.width / 2) / 1,
-      y: canvas.height / 2 - (canvas.height / 2) / 1,
+    viewportRef.current = clampViewport({
+      x: canvas.width / 2 - (boardSize.width * 1) / 2,
+      y: canvas.height / 2 - (boardSize.height * 1) / 2,
       scale: 1,
-    };
+    });
     setZoomLevel(1);
     scheduleRender();
-  }, [scheduleRender]);
+  }, [boardSize.height, boardSize.width, clampViewport, scheduleRender]);
+
+  const centerOnWorldPoint = useCallback(
+    (worldPoint) => {
+      const canvas = canvasRef.current;
+      if (!canvas || !worldPoint) {
+        return;
+      }
+
+      const { scale } = viewportRef.current;
+      viewportRef.current = clampViewport({
+        ...viewportRef.current,
+        x: canvas.width / 2 - worldPoint.x * scale,
+        y: canvas.height / 2 - worldPoint.y * scale,
+      });
+      scheduleRender();
+    },
+    [clampViewport, scheduleRender],
+  );
 
   const setupCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -392,10 +510,11 @@ export const useWhiteboardCanvas = ({
     clipPathRef.current = new Path2D(path);
     contextRef.current = ctx;
     setPathString(path);
+    viewportRef.current = clampViewport(viewportRef.current);
 
     // Draw immediately after geometric updates to avoid one-frame flashes.
     renderScene();
-  }, [panelPhase, panelShellMode, renderScene, visualPanelMode]);
+  }, [clampViewport, panelPhase, panelShellMode, renderScene, visualPanelMode]);
 
   useEffect(() => {
     setupCanvas();
@@ -458,6 +577,7 @@ export const useWhiteboardCanvas = ({
         );
         selectionRef.current = [];
         setSelectedEntityIds([]);
+
         commitDocument(nextDocument, beforeSnapshot);
       }
     };
@@ -501,7 +621,21 @@ export const useWhiteboardCanvas = ({
     moveSelectionRef,
     resizeRef,
     eraserRef,
+    clampViewport,
   });
+
+  useEffect(() => {
+    if (!isPanning) {
+      return undefined;
+    }
+
+    window.addEventListener("mousemove", draw);
+    window.addEventListener("mouseup", stopDrawing);
+    return () => {
+      window.removeEventListener("mousemove", draw);
+      window.removeEventListener("mouseup", stopDrawing);
+    };
+  }, [draw, isPanning, stopDrawing]);
 
   return {
     canvasRef,
@@ -527,6 +661,8 @@ export const useWhiteboardCanvas = ({
     zoomIn,
     zoomOut,
     resetZoom,
+    centerOnWorldPoint,
+    exportPng,
     documentState: documentRef.current,
     documentStateVersion,
     camera,

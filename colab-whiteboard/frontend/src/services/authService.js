@@ -47,6 +47,25 @@ export const authService = {
     return response.data.user;
   },
 
+  updateProfile: async (payload) => {
+    const response = await authenticatedRequest("/api/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    return response.data.user;
+  },
+
+  deleteAccount: async () => {
+    await authenticatedRequest("/api/auth/me", { method: "DELETE" });
+    clearAuthToken();
+  },
+
+  changePassword: async (payload) =>
+    authenticatedRequest("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   logout: async () => {
     try {
       await authenticatedRequest("/api/auth/logout", { method: "POST" });

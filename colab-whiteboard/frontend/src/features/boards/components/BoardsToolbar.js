@@ -16,6 +16,11 @@ const TOOL_BUTTONS = [
 ];
 
 const SORT_OPTIONS = ["Updated", "Name", "Owner"];
+const BOARD_SIZE_PRESETS = [
+  { id: "landscape", label: "Landscape", width: 1600, height: 900 },
+  { id: "square", label: "Square", width: 1200, height: 1200 },
+  { id: "presentation", label: "Presentation", width: 1920, height: 1080 },
+];
 
 const BoardsToolbar = ({
   boards = [],
@@ -39,6 +44,9 @@ const BoardsToolbar = ({
   const [sortDirection, setSortDirection] = useState("Descending");
   const [newBoardName, setNewBoardName] = useState("");
   const [newBoardVisibility, setNewBoardVisibility] = useState("private");
+  const [newBoardSize, setNewBoardSize] = useState("landscape");
+  const [newBoardWidth, setNewBoardWidth] = useState(1600);
+  const [newBoardHeight, setNewBoardHeight] = useState(900);
   const [createError, setCreateError] = useState("");
   const [isCreatingBoard, setIsCreatingBoard] = useState(false);
 
@@ -134,14 +142,33 @@ const BoardsToolbar = ({
       return;
     }
 
+    const width = Number(newBoardWidth);
+    const height = Number(newBoardHeight);
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 320 ||
+      width > 10000 ||
+      height < 240 ||
+      height > 10000
+    ) {
+      setCreateError("Size must be a whole number between 320×240 and 10000×10000.");
+      return;
+    }
+
     setIsCreatingBoard(true);
     try {
       await boardsService.create({
         name: trimmedName,
         visibility: newBoardVisibility,
+        width,
+        height,
       });
       setNewBoardName("");
       setNewBoardVisibility("private");
+      setNewBoardSize("landscape");
+      setNewBoardWidth(1600);
+      setNewBoardHeight(900);
       await onRefreshBoards();
       onToolClick("home");
     } catch (error) {
@@ -176,6 +203,58 @@ const BoardsToolbar = ({
                   <option value="private">Private board</option>
                   <option value="public">Public board</option>
                 </select>
+                <label className="boards-popup-label" htmlFor="board-size">
+                  Board size
+                </label>
+                <select
+                  id="board-size"
+                  className="boards-popup-input"
+                  value={newBoardSize}
+                  onChange={(event) => {
+                    const nextSize = event.target.value;
+                    setNewBoardSize(nextSize);
+                    const preset = BOARD_SIZE_PRESETS.find(
+                      (item) => item.id === nextSize,
+                    );
+                    if (preset) {
+                      setNewBoardWidth(preset.width);
+                      setNewBoardHeight(preset.height);
+                    }
+                  }}
+                >
+                  {BOARD_SIZE_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label} ({preset.width} × {preset.height})
+                    </option>
+                  ))}
+                  <option value="custom">Custom</option>
+                </select>
+                {newBoardSize === "custom" ? (
+                  <div className="boards-size-fields">
+                    <label className="boards-popup-label">
+                      Width
+                      <input
+                        className="boards-popup-input"
+                        type="number"
+                        min="320"
+                        max="10000"
+                        value={newBoardWidth}
+                        onChange={(event) => setNewBoardWidth(event.target.value)}
+                      />
+                    </label>
+                    <label className="boards-popup-label">
+                      Height
+                      <input
+                        className="boards-popup-input"
+                        type="number"
+                        min="240"
+                        max="10000"
+                        value={newBoardHeight}
+                        onChange={(event) => setNewBoardHeight(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                ) : null}
                 {createError ? (
                   <div className="boards-inline-error" role="alert">
                     {createError}

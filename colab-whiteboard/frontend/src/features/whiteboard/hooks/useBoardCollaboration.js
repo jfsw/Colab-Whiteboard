@@ -20,6 +20,7 @@ export const useBoardCollaboration = ({
   user,
   onRemoteDocument,
   onRemoteCursor,
+  onRemoteBoardSize,
 } = {}) => {
   const socketRef = useRef(null);
   const revisionRef = useRef(0);
@@ -101,6 +102,14 @@ export const useBoardCollaboration = ({
           return;
         }
 
+        if (message.type === "board-size") {
+          onRemoteBoardSize?.({
+            width: message.width,
+            height: message.height,
+          });
+          return;
+        }
+
         if (message.type === "error") {
           setCollaborationError(message.message);
         }
@@ -138,7 +147,7 @@ export const useBoardCollaboration = ({
       pendingCursorRef.current = null;
       setParticipants([]);
     };
-  }, [boardId, onRemoteCursor, onRemoteDocument, user]);
+  }, [boardId, onRemoteBoardSize, onRemoteCursor, onRemoteDocument, user]);
 
   const sendDocument = useCallback((documentState) => {
     const socket = socketRef.current;
@@ -174,11 +183,22 @@ export const useBoardCollaboration = ({
     });
   }, []);
 
+  const sendBoardSize = useCallback((size) => {
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      return false;
+    }
+
+    socket.send(JSON.stringify({ type: "board-size", ...size }));
+    return true;
+  }, []);
+
   return {
     connectionState,
     participants,
     collaborationError,
     sendDocument,
     sendCursor,
+    sendBoardSize,
   };
 };

@@ -272,6 +272,9 @@ export const renderWhiteboardScene = ({
   draft,
   marquee,
   eraserPreview,
+  boardSize = { width: 1600, height: 900 },
+  showGrid = true,
+  backgroundColor,
 }) => {
   if (!canvas || !ctx) {
     return;
@@ -279,6 +282,8 @@ export const renderWhiteboardScene = ({
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = backgroundColor || "#111111";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
   if (clipPath) {
@@ -290,7 +295,16 @@ export const renderWhiteboardScene = ({
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  drawDotGrid(ctx, canvas, viewport);
+  ctx.fillStyle = backgroundColor || "#ffffff";
+  ctx.fillRect(0, 0, boardSize.width, boardSize.height);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, boardSize.width, boardSize.height);
+  ctx.clip();
+
+  if (showGrid) {
+    drawDotGrid(ctx, canvas, viewport);
+  }
 
   documentState.order.forEach((entityId) => {
     const entity = documentState.entitiesById[entityId];
@@ -352,5 +366,9 @@ export const renderWhiteboardScene = ({
     ctx.restore();
   }
 
+  ctx.restore();
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = Math.max(1.5 / viewport.scale, 1);
+  ctx.strokeRect(0, 0, boardSize.width, boardSize.height);
   ctx.restore();
 };

@@ -34,6 +34,8 @@ const createEmptyContent = () => ({
 const boardCreateSchema = z.object({
   name: z.string().trim().min(1, "Board name is required"),
   visibility: z.enum(["private", "public"]).default("private"),
+  width: z.number().int().min(320).max(10000).default(1600),
+  height: z.number().int().min(240).max(10000).default(900),
   content: z.unknown().optional(),
 });
 
@@ -41,12 +43,16 @@ const boardUpdateSchema = z
   .object({
     name: z.string().trim().min(1, "Board name cannot be empty").optional(),
     visibility: z.enum(["private", "public"]).optional(),
+    width: z.number().int().min(320).max(10000).optional(),
+    height: z.number().int().min(240).max(10000).optional(),
     content: z.unknown().optional(),
   })
   .refine(
     (value) =>
       value.name !== undefined ||
       value.visibility !== undefined ||
+      value.width !== undefined ||
+      value.height !== undefined ||
       value.content !== undefined,
     { message: "At least one field is required to update board" },
   );
@@ -69,6 +75,15 @@ const loginSchema = z.object({
 
 const resetRequestSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),
+});
+
+const profileUpdateSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(80),
+});
+
+const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string().min(8, "New password must be at least 8 characters"),
 });
 
 const normalizeContent = (content) => {
@@ -97,6 +112,8 @@ const normalizeContent = (content) => {
 
 const normalizeBoard = (board) => ({
   ...board,
+  width: Number.isInteger(board?.width) ? board.width : 1600,
+  height: Number.isInteger(board?.height) ? board.height : 900,
   visibility:
     board?.visibility === "public" ||
     (!board?.ownerId && board?.visibility === undefined)
@@ -127,7 +144,7 @@ const loadBoardStore = async () => {
     const parsed = JSON.parse(rawFile);
     const normalized = normalizeBoardStore(parsed);
 
-    if (normalized.length) {
+    if (Array.isArray(parsed)) {
       return normalized;
     }
   } catch (error) {
@@ -426,6 +443,94 @@ app.get("/api/auth/me", requireAuthentication, (req, res) => {
   res.json({ data: { user: getPublicUser(req.authenticatedUser) } });
 });
 
+app.patch("/api/auth/me", requireAuthentication, async (req, res) => {
+  const parsedBody = profileUpdateSchema.safeParse(req.body ?? {});
+  if (!parsedBody.success) {
+    res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+    return;
+  }
+
+  req.authenticatedUser.name = parsedBody.data.name;
+  try {
+    await persistAuthStore(authStore);
+    res.json({ data: { user: getPublicUser(req.authenticatedUser) } });
+  } catch (error) {
+    console.error("Failed to update profile:", error);
+    res.status(500).json({ message: "Failed to update profile" });
+  }
+});
+
+app.delete("/api/auth/me", requireAuthentication, async (req, res) => {
+  const userId = req.authenticatedUser.id;
+  const userIndex = authStore.users.findIndex((user) => user.id === userId);
+
+  if (userIndex === -1) {
+    res.status(404).json({ message: "Account not found" });
+    return;
+  }
+
+  authStore.users.splice(userIndex, 1);
+  Object.entries(authStore.sessions).forEach(([token, session]) => {
+    if (session.userId === userId) {
+      delete authStore.sessions[token];
+    }
+  });
+  Object.entries(authStore.resetTokens).forEach(([token, resetToken]) => {
+    if (resetToken.userId === userId) {
+      delete authStore.resetTokens[token];
+    }
+  });
+
+  for (let index = boardStore.length - 1; index >= 0; index -= 1) {
+    const board = boardStore[index];
+    if (board.ownerId === userId) {
+      boardStore.splice(index, 1);
+      collaborationRooms.delete(board.id);
+      boardRevisions.delete(board.id);
+      continue;
+    }
+
+    board.collaborators = board.collaborators.filter(
+      (collaborator) => collaborator.userId !== userId,
+    );
+  }
+
+  try {
+    await Promise.all([persistAuthStore(authStore), persistBoardStore(boardStore)]);
+    res.status(204).send();
+  } catch (error) {
+    console.error("Failed to delete account:", error);
+    res.status(500).json({ message: "Failed to delete account" });
+  }
+});
+
+app.post(
+  "/api/auth/change-password",
+  requireAuthentication,
+  async (req, res) => {
+    const parsedBody = passwordChangeSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      res.status(400).json({ message: parsedBody.error.issues[0]?.message });
+      return;
+    }
+
+    const { currentPassword, newPassword } = parsedBody.data;
+    if (!(await verifyPassword(currentPassword, req.authenticatedUser.passwordHash))) {
+      res.status(400).json({ message: "Current password is incorrect" });
+      return;
+    }
+
+    req.authenticatedUser.passwordHash = await createPasswordHash(newPassword);
+    try {
+      await persistAuthStore(authStore);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Failed to change password:", error);
+      res.status(500).json({ message: "Failed to change password" });
+    }
+  },
+);
+
 app.post("/api/auth/logout", requireAuthentication, async (req, res) => {
   delete authStore.sessions[req.authToken];
   await persistAuthStore(authStore);
@@ -567,6 +672,8 @@ app.post(
       owner: req.authenticatedUser.name,
       ownerId: req.authenticatedUser.id,
       visibility: "private",
+      width: req.board.width,
+      height: req.board.height,
       collaborators: [],
       content: req.board.content,
       updatedAt: new Date().toISOString(),
@@ -622,6 +729,8 @@ app.post("/api/boards", requireAuthentication, async (req, res) => {
     owner: req.authenticatedUser.name,
     ownerId: req.authenticatedUser.id,
     visibility: payload.visibility,
+    width: payload.width,
+    height: payload.height,
     collaborators: [],
     updatedAt: new Date().toISOString(),
     content: normalizeContent(payload.content),
@@ -661,6 +770,8 @@ app.put(
     ...currentBoard,
     ...(payload.name ? { name: payload.name } : {}),
     ...(payload.visibility ? { visibility: payload.visibility } : {}),
+    ...(payload.width !== undefined ? { width: payload.width } : {}),
+    ...(payload.height !== undefined ? { height: payload.height } : {}),
     ...(payload.content !== undefined
       ? { content: normalizeContent(payload.content) }
       : {}),
@@ -826,6 +937,29 @@ webSocketServer.on("connection", (client) => {
             x: message.x,
             y: message.y,
             scale: message.scale,
+          },
+          client,
+        );
+      }
+      return;
+    }
+
+    if (message.type === "board-size") {
+      if (
+        ["owner", "editor"].includes(client.role) &&
+        Number.isInteger(message.width) &&
+        Number.isInteger(message.height) &&
+        message.width >= 320 &&
+        message.width <= 10000 &&
+        message.height >= 240 &&
+        message.height <= 10000
+      ) {
+        broadcastToRoom(
+          boardId,
+          {
+            type: "board-size",
+            width: message.width,
+            height: message.height,
           },
           client,
         );

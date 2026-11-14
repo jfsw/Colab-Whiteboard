@@ -45,6 +45,16 @@ export const AuthProvider = ({ children }) => {
         await authService.logout();
         setUser(null);
       },
+      updateProfile: async (payload) => {
+        const nextUser = await authService.updateProfile(payload);
+        setUser(nextUser);
+        return nextUser;
+      },
+      deleteAccount: async () => {
+        await authService.deleteAccount();
+        setUser(null);
+      },
+      changePassword: (payload) => authService.changePassword(payload),
     }),
     [isLoading, user],
   );

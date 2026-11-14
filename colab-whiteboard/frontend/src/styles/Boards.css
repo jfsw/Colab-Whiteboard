@@ -458,7 +458,7 @@
   align-items: stretch;
   flex: 0 0 auto;
   height: calc(100vh - var(--navbar-height));
-  margin-left: 4px;
+  margin-left: var(--chrome-edge-offset, 4px);
 }
 
 .boards-toolbar-shell {
@@ -515,7 +515,7 @@
   background-color: var(--color-surface-strong);
   width: var(--boards-toolbar-button-size);
   height: var(--boards-toolbar-button-size);
-  border: none;
+  border: 0;
   border-bottom: 1px solid var(--color-border-soft);
   cursor: pointer;
   padding: 0;
@@ -523,9 +523,11 @@
   align-items: center;
   justify-content: center;
   color: var(--color-text);
+  position: relative;
   transition:
-    background-color 0.32s ease,
-    color 0.32s ease;
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .boards-toolbar-btn:last-child {
@@ -536,12 +538,17 @@
   background-color: var(--color-surface-muted);
 }
 
-.boards-toolbar-btn:hover svg {
-  transform: scale(1.12);
+.boards-toolbar-btn:hover:not(:disabled) {
+  z-index: 1;
 }
 
 .boards-toolbar-btn svg {
-  transition: transform 0.3s ease;
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.boards-toolbar-btn:hover:not(:disabled) svg {
+  transform: scale(1.15);
 }
 
 .boards-toolbar-btn:disabled {
@@ -581,11 +588,7 @@
   opacity: 0;
   pointer-events: none;
   overflow: hidden;
-  background: linear-gradient(
-    180deg,
-    var(--color-surface-strong),
-    var(--color-surface)
-  );
+  background: var(--color-surface-strong);
   transition:
     width 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 140ms ease;
@@ -600,11 +603,11 @@
 .boards-toolbar-panel-layer {
   width: var(--boards-toolbar-panel-width);
   height: 100%;
-  padding: 12px;
+  padding: 4px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   transform: translateX(-8px);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -765,6 +768,18 @@
 .boards-create-form {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.boards-popup-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.boards-size-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
