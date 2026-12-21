@@ -1,56 +1,54 @@
-# Colab Whiteboard Workspace
+# Colab Whiteboard
 
-This repository is split into two top-level apps:
+Colab Whiteboard is a collaborative whiteboard application with a React frontend and a local Node.js API. Create and share boards, draw with canvas tools, and collaborate with other users in real time.
 
-- `frontend`: React client app (existing whiteboard UI)
-- `backend`: Mock API service for local development
+## Requirements
 
-## Folder Layout
+- Node.js 20 or newer
+- Corepack, included with Node.js, to run the pnpm version pinned by this project (`pnpm@9.15.4`)
 
-```text
-.
-├── backend
-│   ├── package.json
-│   └── src
-└── frontend
-    ├── package.json
-    ├── public
-    └── src
-```
+This is a JavaScript workspace, so dependency requirements are declared in the root and app-level `package.json` files and locked in `pnpm-lock.yaml`; it does not use a `requirements.txt`.
 
-## Initial Setup
+## Getting started
+
+From the repository root, install dependencies and start both apps:
 
 ```bash
 corepack pnpm install
+corepack pnpm dev
 ```
 
-Or install apps separately:
+Open the frontend at [http://localhost:3000](http://localhost:3000). The API runs at [http://localhost:4000](http://localhost:4000), and Vite proxies `/api` requests to it.
+
+To run either app separately:
 
 ```bash
-corepack pnpm --filter colab-whiteboard install
-corepack pnpm --filter colab-whiteboard-backend install
+corepack pnpm frontend:start
+corepack pnpm backend:dev
 ```
 
-## Run Frontend
+The backend uses `PORT` if set; otherwise it listens on port `4000`. To point the frontend at a different API, set `VITE_API_URL` in the frontend environment.
 
-```bash
-corepack pnpm run frontend:start
+## Available scripts
+
+| Command | Description |
+| --- | --- |
+| `corepack pnpm dev` | Start the frontend and backend in development mode |
+| `corepack pnpm frontend:start` | Start the Vite development server |
+| `corepack pnpm frontend:build` | Build the frontend for production |
+| `corepack pnpm backend:dev` | Start the backend with Node.js watch mode |
+| `corepack pnpm backend:start` | Start the backend without watch mode |
+
+The frontend test script is currently a placeholder; no frontend test runner is configured.
+
+## Project structure
+
+```text
+.
+├── backend/       Express API and WebSocket collaboration service
+├── frontend/      React and Vite application
+├── package.json   Workspace scripts and tooling
+└── pnpm-lock.yaml Locked workspace dependencies
 ```
 
-## Run Mock Backend
-
-```bash
-corepack pnpm run backend:dev
-```
-
-The backend exposes:
-
-- `GET /api/health`
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `POST /api/auth/logout`
-- `GET /api/boards`
-- `GET /api/boards/:id`
-- `POST /api/boards`
-- `WS /collaboration?boardId=<id>&token=<session-token>` for live board collaboration
+The backend provides health, authentication, board, sharing, and AI mock endpoints, plus a WebSocket endpoint at `/collaboration`. It stores local development data in `backend/data/` as JSON files. This file-backed mock service is intended for local development, not production use.
